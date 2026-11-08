@@ -13,6 +13,7 @@ const groups=[
  ['Điểm & Học lại',[['grades','Quản lý điểm','grades'],['exam-types','Loại kiểm tra','grades'],['criteria','Tiêu chí học lại','grades'],['retakes','Yêu cầu học lại','learning'],['summary','Dữ liệu học tập','learning']]],
  ['Quản trị hệ thống',[['logs','Nhật ký thay đổi','progress'],['configuration','Cấu hình hệ thống','shifts'],['backup','Sao lưu dữ liệu','learning']]],
 ];
+const groupIcons=['classes','accounts','class-group','assignments','grades','learning'];
 const labels=Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t]));
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const display=value=>value===null||value===undefined||value===''?'—':typeof value==='boolean'?value?'Có':'Không':String(value);
@@ -20,13 +21,14 @@ const fieldLabels={username:'Mã tài khoản',is_active:'Đang hoạt động',
 function Modal({title,close,children}) {return <div className="overlay"><section className="modal sa-modal" role="dialog" aria-modal="true" aria-label={title}><button className="close" aria-label="Đóng" onClick={close}>×</button><h2>{title}</h2>{children}</section></div>;}
 
 export default function SuperAdmin({user,onLogout}) {
+ const [expandedGroups,setExpandedGroups]=useState({});
  const [kind,setKind]=useState('overview'),[overview,setOverview]=useState(null),[result,setResult]=useState(null),[detail,setDetail]=useState(null),[modal,setModal]=useState(null);
  const [branch,setBranch]=useState(''),[q,setQ]=useState(''),[active,setActive]=useState('1'),[page,setPage]=useState(1),[relation,setRelation]=useState(null);
  const [error,setError]=useState(''),[toast,setToast]=useState(''),[version,refresh]=useState(0),[configuration,setConfiguration]=useState(null),[collapsed,collapse]=useState(()=>window.innerWidth<700);
  useEffect(()=>{const media=window.matchMedia("(max-width: 700px)");const resize=event=>collapse(event.matches);media.addEventListener("change",resize);return()=>media.removeEventListener("change",resize);},[]);
  async function common(){const [o,c]=await Promise.all([api('super-admin/overview/'),api('site-configuration/')]);setOverview(o);setConfiguration(c);}
  useEffect(()=>{common().catch(e=>setError(e.message));},[version]);
- function navigate(k,id=null,filter=null){if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setDetail(null);setResult(null);setQ('');setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.length>1&&items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setDetail(null);setResult(null);setQ('');setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
  useEffect(()=>{
   let live=true;setError('');
   if(['overview','backup','configuration','summary'].includes(kind))return;
@@ -37,7 +39,35 @@ export default function SuperAdmin({user,onLogout}) {
  async function edit(row=null){setError('');try{const schema=await api(`super-admin/${kind}/${row?row.id+'/':''}?form=1`);setModal({type:'edit',row,schema:schema.fields});}catch(e){setError(e.message);}}
  function changed(message='Đã lưu thay đổi.'){setModal(null);setToast(message);setTimeout(()=>setToast(''),5000);refresh(v=>v+1);if(detail)api(`super-admin/${kind}/${detail.id}/`).then(setDetail).catch(e=>setError(e.message));}
  function tools(row){return <ActionMenu><button onClick={()=>show(row)}>Xem chi tiết</button>{kind!=='submissions'&&<button onClick={()=>edit(row)}>Chỉnh sửa</button>}{kind==='assignments'&&<button onClick={()=>setModal({type:'allocate',row})}>Giao nhiều lớp</button>}{kind==='submissions'&&<button onClick={()=>setModal({type:'status',row})}>Cập nhật trạng thái</button>}{kind==='retakes'&&row.values.status==='pending'&&<button onClick={()=>setModal({type:'review',row})}>Xét duyệt</button>}{kind==='accounts'&&<button onClick={()=>setModal({type:'password',row})}>Đặt lại mật khẩu</button>}{kind!=='submissions'&&<button onClick={()=>setModal({type:row.active?'archive':'restore',row})}>{row.active?'Khóa / Lưu trữ':'Khôi phục'}</button>}</ActionMenu>;}
- return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo"><div className="logo">{!collapsed&&((configuration?.center_name||'The Toeic Lab')==='The Toeic Lab'?<>The <strong>Toeic</strong> Lab</>:configuration.center_name)}</div><button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav">{groups.map(([title,items])=><div key={title} className="sa-nav-group">{!collapsed&&<p>{title}</p>}{items.map(([k,t,icon])=><button key={k} className={`sidebar-parent ${kind===k?'selected':''}`} title={t} onClick={()=>navigate(k)}><span className="sidebar-icon"><SidebarIcon name={icon}/></span>{!collapsed&&<span className="sidebar-label">{t}</span>}</button>)}</div>)}</nav><button className="logout" onClick={()=>{if(confirm('Bạn có chắc chắn đăng xuất?'))onLogout();}}><SidebarIcon name="logout"/>{!collapsed&&'Đăng xuất'}</button></aside>
+ return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo"><div className="logo">{!collapsed&&((configuration?.center_name||'The Toeic Lab')==='The Toeic Lab'?<>The <strong>Toeic</strong> Lab</>:configuration.center_name)}</div><button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
+ {groups.map(([title,items],index)=>{
+   const isGroup=items.length>1;
+   const isActive=items.some(([key])=>key===kind);
+   const isExpanded=expandedGroups[title]??isActive;
+   const label=isGroup?title:items[0][1];
+   const submenuId=`sa-submenu-${index}`;
+   return <div key={title} className="sidebar-menu-group sa-nav-group">
+     <button type="button" className={`sidebar-parent ${isActive?'selected':''}`} title={label}
+       aria-label={label} aria-expanded={isGroup?(!collapsed&&isExpanded):undefined}
+       aria-controls={isGroup&&!collapsed&&isExpanded?submenuId:undefined}
+       aria-current={!isGroup&&isActive?'page':undefined}
+       onClick={()=>{
+         if(!isGroup){navigate(items[0][0]);return;}
+         if(collapsed){collapse(false);setExpandedGroups(v=>({...v,[title]:true}));}
+         else setExpandedGroups(v=>({...v,[title]:!isExpanded}));
+       }}>
+       <span className="sidebar-icon"><SidebarIcon name={groupIcons[index]}/></span>
+       {!collapsed&&<><span className="sidebar-label">{label}</span>{isGroup&&<span className={`sidebar-chevron${isExpanded?' is-expanded':''}`}><SidebarIcon name="chevron"/></span>}</>}
+     </button>
+     {isGroup&&!collapsed&&isExpanded&&<div id={submenuId} className="sidebar-submenu">
+       {items.map(([key,text,icon])=><button type="button" key={key} title={text} aria-label={text} aria-current={kind===key?'page':undefined}
+         className={`sidebar-child ${kind===key?'selected':''}`} onClick={()=>navigate(key)}>
+         <span className="sidebar-child-icon"><SidebarIcon name={icon}/></span><span className="sidebar-child-label">{text}</span>
+       </button>)}
+     </div>}
+   </div>;
+ })}
+ </nav><button className="logout" onClick={()=>{if(confirm('Bạn có chắc chắn đăng xuất?'))onLogout();}}><SidebarIcon name="logout"/>{!collapsed&&'Đăng xuất'}</button></aside>
  <main><header><h1>{labels[kind]}</h1><div><b>{user.name}</b><small>Super Admin · Toàn hệ thống</small></div></header><div className="content">
  {toast&&<div role="status" className="sa-toast">✓ {toast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
  {kind==='overview'?<><h2>Tổng quan hệ thống</h2><p className="muted">Dữ liệu dùng chung giữa Super Admin, quản lý, giáo viên và học viên.</p><div className="sa-stats">{overview?.resources.map(r=><button className="card" key={r.key} onClick={()=>navigate(r.key)}><span>{r.title}</span><strong>{r.count}</strong></button>)}</div></>:kind==='configuration'?<Configuration saved={()=>{changed();common();}}/>:kind==='backup'?<Backup/>:kind==='summary'?<LearningData/>:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:detail?<>
