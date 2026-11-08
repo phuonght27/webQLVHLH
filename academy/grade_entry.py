@@ -37,6 +37,7 @@ def grade_entry_options(request):
     return JsonResponse({
         "classes": [{"id": c.pk, "code": c.code,
                      "label": f"{c.code} - {c.course.name}"} for c in classes],
-        "exam_types": [{"id": t.pk, "name": t.name} for t in ExamType.objects.order_by("name")],
+        "exam_types": [{"id": t.pk, "name": t.name} for t in ExamType.objects.filter(is_active=True).order_by("name")],
         "members": members,
     })
+

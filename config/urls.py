@@ -3,10 +3,19 @@ from django.urls import path, re_path
 from django.views.generic import TemplateView
 from django.conf import settings
 from django.conf.urls.static import static
-from academy import views, homework, submission_updates
+from academy import views, homework, submission_updates, super_admin
 from academy import class_management, grade_entry, learning_data, retake_lookup
 
 urlpatterns = [
+    path("api/site-configuration/", super_admin.public_configuration),
+    path("api/super-admin/overview/", super_admin.overview),
+    path("api/super-admin/configuration/", super_admin.configuration),
+    path("api/super-admin/logs/", super_admin.logs),
+    path("api/super-admin/backup/", super_admin.backup),
+    path("api/super-admin/assignments/<int:pk>/files/", super_admin.assignment_files),
+    path("api/super-admin/assignments/<int:pk>/allocate/", super_admin.allocate_assignment),
+    path("api/super-admin/<str:kind>/", super_admin.records),
+    path("api/super-admin/<str:kind>/<int:pk>/", super_admin.records),
     path("api/retake/student-lookup/", retake_lookup.retake_student_lookup),
     path("api/learning-data/", learning_data.learning_summary),
     path("api/grade-entry/options/", grade_entry.grade_entry_options),
@@ -47,3 +56,4 @@ if settings.DEBUG:
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT
     )
+

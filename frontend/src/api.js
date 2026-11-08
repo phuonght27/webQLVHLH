@@ -27,3 +27,10 @@ export async function api(path, body, method) {
   if (d.csrf) csrf = d.csrf;
   return d;
 }
+
+
+export async function downloadApi(path, body, method = 'POST') {
+ const response=await fetch('/api/'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:method==='GET'?undefined:JSON.stringify(body)});
+ if(!response.ok){const result=await response.json().catch(()=>({error:'Không tải được bản sao lưu.'}));throw new Error(formatError(result.error));}
+ const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)/)?.[1]||'backup.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}

@@ -58,6 +58,8 @@ def denied():
 def guard(r):
     if not r.user.is_authenticated or not r.user.is_active:
         return JsonResponse({"error": "Vui lòng đăng nhập."}, status=401)
+    if r.user.role != "SA" and r.user.branch_id and not r.user.branch.is_active:
+        return JsonResponse({"error": "Chi nhánh đã ngừng hoạt động."}, status=403)
     if r.user.must_change_password:
         return JsonResponse(
             {"error": "Vui lòng đổi mật khẩu lần đầu.", "must_change_password": True},
@@ -78,6 +80,7 @@ def user_data(u):
         "address": u.address,
         "avatar": u.avatar.url if u.avatar else None,
         "must_change_password": u.must_change_password,
+        "branch_id": u.branch_id,
     }
 
 
@@ -247,12 +250,14 @@ def form_for(kind, user, payload=None, instance=None):
     for name, field in f.fields.items():
         if isinstance(field, forms.ModelChoiceField):
             field.queryset = scoped(field.queryset.model, user)
+            if hasattr(field.queryset.model, "is_active") and field.queryset.model != Account:
+                field.queryset = field.queryset.filter(is_active=True)
             if hasattr(field.queryset.model, "deleted_at"):
                 field.queryset = field.queryset.filter(
                     deleted_at=None, archived_at=None
                 )
             if name in ["teacher", "manager", "student"]:
-                field.queryset = Account.objects.filter(
+                field.queryset = Account.objects.filter(branch_id=user.branch_id).filter(
                     role={"teacher": "GV", "manager": "QLLH", "student": "HV"}[name],
                     is_active=True,
                 )
@@ -269,12 +274,7 @@ def form_for(kind, user, payload=None, instance=None):
                     cancelled=False, date__lte=timezone.localdate()
                 )
         if name == "role":
-            field.choices = [
-                x
-                for x in Account.ROLE
-                if user.is_superuser
-                or x[0] in (["QLLH", "GV"] if user.role == "QLCN" else ["HV"])
-            ]
+            field.choices = [x for x in Account.ROLE if x[0] != "SA" and (user.is_superuser or x[0] in (["QLLH", "GV"] if user.role == "QLCN" else ["HV"]))]
     if kind == "schedules":
         f.fields["days"] = forms.MultipleChoiceField(
             label="Thứ trong tuần",
@@ -616,6 +616,8 @@ def records(r, kind, pk=None):
                 "role": r.user.role,
             }
         )
+    if r.user.role == "SA":
+        return denied()  # Super Admin writes use the audited administration API.
     if not can_write(kind, r.user):
         return denied()
     if r.method == "DELETE" and kind == "accounts":
@@ -702,6 +704,7 @@ def records(r, kind, pk=None):
             temporary = secrets.token_urlsafe(12)
             target.set_password(temporary)
             target.created_by = r.user
+            target.branch = r.user.branch
         if kind == "assignments":
             if not obj:
                 target.teacher = r.user
@@ -803,6 +806,8 @@ def overview(r):
 @api
 @require_http_methods(["POST"])
 def bulk(r, kind):
+    if r.user.is_authenticated and r.user.role == "SA":
+        return denied()
     blocked = guard(r)
     if blocked is not None:
         return blocked
@@ -854,7 +859,7 @@ def review(r, pk):
     blocked = guard(r)
     if blocked is not None:
         return blocked
-    if r.user.role not in ["QLCN", "QLLH"]:
+    if r.user.role not in ["QLCN", "QLLH", "SA"]:
         return denied()
     with transaction.atomic():
         obj = (
@@ -891,7 +896,7 @@ def review(r, pk):
             if allocated.exists()
             else Decimal(0)
         )
-        for criterion in RetakeCriterion.objects.all():
+        for criterion in RetakeCriterion.objects.filter(is_active=True):
             RetakeEvaluation.objects.create(
                 request=obj,
                 criterion=criterion,
@@ -983,7 +988,7 @@ def authorized_attachment(r, pk):
     if not attachment:
         raise Http404
     assignment = attachment.assignment if attachment.assignment_id else attachment.submission.allocation.assignment
-    if assignment.deleted_at or (attachment.submission_id and attachment.submission.deleted_at):
+    if r.user.role != "SA" and (assignment.deleted_at or (attachment.submission_id and attachment.submission.deleted_at)):
         raise Http404
     model, owner_id = (Assignment, attachment.assignment_id) if attachment.assignment_id else (Submission, attachment.submission_id)
     if not scoped(model, r.user).filter(pk=owner_id).exists():
@@ -1204,3 +1209,4 @@ def grade_detail(r, grade_id):
         "total": len(items),
         "grades": items,
     })
+

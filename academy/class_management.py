@@ -36,7 +36,7 @@ def class_code(course, reserve=False):
 
 
 def students_for(user):
-    return Account.objects.filter(role="HV", is_active=True).filter(
+    return Account.objects.filter(role="HV", is_active=True, branch_id=user.branch_id).filter(
         Q(created_by=user) | Q(enrollment__classroom__manager=user, enrollment__deleted_at=None)
     ).distinct()
 
@@ -153,10 +153,10 @@ def options(r):
         return JsonResponse(catalogue)
     catalogue.update({
         "manager": {"id": r.user.pk, "code": r.user.username, "name": r.user.full_name},
-        "teachers": [{"id": u.pk, "code": u.username, "name": u.full_name} for u in Account.objects.filter(role="GV", is_active=True).order_by("username")],
+        "teachers": [{"id": u.pk, "code": u.username, "name": u.full_name} for u in Account.objects.filter(role="GV", is_active=True, branch_id=r.user.branch_id).order_by("username")],
         "students": [{"id": u.pk, "code": u.username, "name": u.full_name} for u in students_for(r.user).order_by("username")],
         "classes": [class_json(c) for c in active_classes(r.user).select_related("course", "teacher", "manager").filter(end_date__gte=timezone.localdate()).order_by("code")],
-        "rooms": [{"id": room.pk, "name": room.name} for room in Room.objects.order_by("name")],
+        "rooms": [{"id": room.pk, "name": room.name} for room in Room.objects.filter(branch_id=r.user.branch_id, is_active=True).order_by("name")],
     })
     return JsonResponse(catalogue)
 
@@ -364,7 +364,7 @@ def mutate(r, kind, pk=None):
                 raise ValidationError({"code": "Mã lớp không được thay đổi."})
         else:
             course = lookup(Course, payload.get("course"), "course", deleted_at=None, archived_at=None)
-            obj = Classroom(course=course, manager=r.user, code=class_code(course, reserve=True))
+            obj = Classroom(course=course, manager=r.user, branch=r.user.branch, code=class_code(course, reserve=True))
         obj.teacher = lookup(Account, payload.get("teacher", obj.teacher_id), "teacher", role="GV", is_active=True)
         obj.start_date = parse_date(payload.get("start_date", str(obj.start_date) if obj.start_date else ""), "start_date")
         obj.end_date = parse_date(payload.get("end_date", str(obj.end_date) if obj.end_date else ""), "end_date")
@@ -436,3 +436,4 @@ def add_students(user, classroom, ids):
             membership.deleted_at = None
             membership.save(update_fields=["left_at", "deleted_at"])
         audit(user, "enroll", membership)
+

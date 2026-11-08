@@ -20,8 +20,23 @@ def next_code(prefix):
         return f"{prefix}{c.value:03d}"
 
 
+class Branch(models.Model):
+    code = models.CharField("Mã chi nhánh", max_length=30, unique=True)
+    name = models.CharField("Tên chi nhánh", max_length=255)
+    address = models.CharField("Địa chỉ", max_length=255, blank=True)
+    is_active = models.BooleanField("Đang hoạt động", default=True)
+    def __str__(self):
+        return f"{self.code} · {self.name}"
+
+
+def default_branch():
+    return Branch.objects.get_or_create(code="CN001", defaults={"name": "Chi nhánh ban đầu"})[0].pk
+
+
 class Account(AbstractUser):
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, verbose_name="Chi nhánh")
     ROLE = [
+        ("SA", "Super Admin"),
         ("QLCN", "Quản lý chi nhánh"),
         ("QLLH", "Quản lý lớp học"),
         ("GV", "Giáo viên"),
@@ -63,8 +78,12 @@ class Account(AbstractUser):
             raise ValidationError({"full_name": "Họ tên chỉ gồm chữ và khoảng trắng."})
 
     def save(self, *a, **kw):
+        if not self.branch_id and self.role != "SA":
+            self.branch_id = default_branch()
         if not self.username:
             self.username = next_code(self.role)
+            while Account.objects.filter(username=self.username).exists():
+                self.username = next_code(self.role)
         super().save(*a, **kw)
 
     def __str__(self):
@@ -138,13 +157,25 @@ class Shift(Record):
 
 
 class Room(models.Model):
-    name = models.CharField("Phòng học", max_length=50, unique=True)
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, verbose_name="Chi nhánh")
+    is_active = models.BooleanField(default=True)
+
+    def save(self, *args, **kwargs):
+        if not self.branch_id:
+            self.branch_id = default_branch()
+        super().save(*args, **kwargs)
+
+    name = models.CharField("Phòng học", max_length=50)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["branch", "name"], name="unique_room_per_branch")]
 
     def __str__(self):
         return self.name
 
 
 class Classroom(Record):
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, verbose_name="Chi nhánh")
     code = models.CharField("Mã lớp", max_length=30, unique=True, editable=False)
     course = models.ForeignKey(
         Course, verbose_name="Khóa học", on_delete=models.PROTECT
@@ -168,10 +199,16 @@ class Classroom(Record):
 
     def clean(self):
         super().clean()
+        if self.branch_id:
+            for user in [self.teacher if self.teacher_id else None, self.manager if self.manager_id else None]:
+                if user and user.branch_id != self.branch_id:
+                    raise ValidationError("Giáo viên và QLLH phải thuộc cùng chi nhánh với lớp.")
         if self.start_date and self.end_date and self.start_date >= self.end_date:
             raise ValidationError("Ngày kết thúc phải sau ngày bắt đầu.")
 
     def save(self, *a, **kw):
+        if not self.branch_id:
+            self.branch_id = self.manager.branch_id or default_branch()
         if not self.code:
             self.code = next_code(self.course.symbol)
         super().save(*a, **kw)
@@ -210,6 +247,11 @@ class Enrollment(Record):
             )
         ]
 
+    def clean(self):
+        super().clean()
+        if self.student_id and self.classroom_id and self.student.branch_id != self.classroom.branch_id:
+            raise ValidationError("Học viên và lớp phải cùng chi nhánh.")
+
     def __str__(self):
         return f"{self.student} · {self.classroom}"
 
@@ -220,6 +262,13 @@ class Schedule(Record):
     )
     shift = models.ForeignKey(Shift, verbose_name="Ca học", on_delete=models.PROTECT)
     room = models.ForeignKey(Room, verbose_name="Phòng học", on_delete=models.PROTECT)
+
+    def clean(self):
+        super().clean()
+        if self.room_id and self.classroom_id and self.room.branch_id != self.classroom.branch_id:
+            raise ValidationError("Phòng học phải cùng chi nhánh với lớp.")
+        if self.room_id and not self.room.is_active:
+            raise ValidationError("Phòng học đã ngừng hoạt động.")
 
     def __str__(self):
         return f"{self.classroom} · {self.shift} · {self.room}"
@@ -424,6 +473,7 @@ class SubmissionUpdate(models.Model):
 
 
 class ExamType(models.Model):
+    is_active = models.BooleanField(default=True)
     name = models.CharField("Loại kiểm tra", max_length=50, unique=True)
 
     def __str__(self):
@@ -503,6 +553,7 @@ class GradeHistory(models.Model):
 
 
 class RetakeCriterion(models.Model):
+    is_active = models.BooleanField(default=True)
     name = models.CharField("Tiêu chí", max_length=255)
     min_score = models.DecimalField(
         "Điểm tối thiểu", max_digits=3, decimal_places=1, validators=score_validators
@@ -580,3 +631,12 @@ class AuthThrottle(models.Model):
     key = models.CharField(max_length=64, unique=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     window_start = models.DateTimeField(default=timezone.now)
+
+
+
+class SystemConfiguration(models.Model):
+    center_name = models.CharField("Tên trung tâm", max_length=150, default="The Toeic Lab")
+    support_email = models.EmailField("Email hỗ trợ", blank=True)
+    support_phone = models.CharField("Điện thoại hỗ trợ", max_length=30, blank=True)
+    announcement = models.CharField("Thông báo chung", max_length=1000, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)

@@ -17,7 +17,7 @@ from .views import api, audit, denied, guard
 def has_update_permission(user):
     # Class managers may record received work for their own classes; this does
     # not grant them the separate teacher-only moderation/exception actions.
-    return user.role != "QLCN" and (user.role == "QLLH" or can_write("exceptions", user))
+    return user.role not in ["QLCN", "SA"] and (user.role == "QLLH" or can_write("exceptions", user))
 
 
 def may_update(user, allocation, enrollment):
@@ -163,6 +163,8 @@ def evidence_download(r, pk):
     if r.user.role not in ["QLCN", "QLLH", "GV"] and not r.user.is_superuser:
         return denied()
     record = SubmissionUpdate.objects.filter(pk=pk, enrollment__in=scoped(Enrollment, r.user)).first()
+    if record and r.user.role == "GV" and record.allocation.assignment.teacher_id != r.user.pk:
+        return denied()
     if not record or not record.evidence:
         raise Http404
     response = FileResponse(record.evidence.open("rb"), as_attachment=True,
@@ -170,3 +172,4 @@ def evidence_download(r, pk):
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response
+

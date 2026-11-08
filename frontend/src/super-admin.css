@@ -1,0 +1,14 @@
+.sa-app .sidebar-logo .logo{font-size:18px;white-space:normal;overflow-wrap:anywhere;padding:0;flex:1}.sa-app .sidebar-nav{overflow-y:auto;min-height:0}.sa-nav-group>p{color:#9cb5d7;font-size:11px;text-transform:uppercase;padding:14px 12px 4px;margin:0}.sa-app .sidebar-parent{padding:10px 8px!important}.sa-app header>div{text-align:right}.sa-app header small{color:#7a8aa5;margin-top:6px}.sa-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-top:24px}.sa-stats>.card{text-align:left;padding:24px;display:flex;flex-direction:column;gap:12px;color:#233b64}.sa-stats strong{font-size:30px;color:#3c5df6}.sa-tools{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin:20px 0}.sa-tools label{flex:1;min-width:160px}.sa-table{padding:0}.sa-table th{white-space:nowrap}.sa-table td{max-width:280px;overflow-wrap:anywhere}.sa-detail{padding:24px;margin-top:20px}.sa-detail dl{display:grid;grid-template-columns:minmax(140px,1fr) 3fr;margin:18px 0}.sa-detail dt,.sa-detail dd{padding:10px;border-bottom:1px solid #e6ebf4;margin:0;overflow-wrap:anywhere}.sa-detail dt{color:#7a8aa5}.sa-links{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.sa-preview{width:100%;height:500px;border:1px solid #dce4f2}.sa-history{margin-top:24px}.sa-history details{background:#f6f8fc;padding:12px;margin-bottom:8px} .sa-app pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:12px}.sa-modal{width:min(900px,95vw)}.sa-modal textarea{min-height:90px}.sa-toast{padding:14px;background:#eaf7ec;color:#2f8040;border-radius:8px;margin-bottom:16px}.sa-app footer{overflow-wrap:anywhere}.sa-relation{padding:12px;background:#edf2ff}@media(max-width:700px){.sa-detail dl{grid-template-columns:1fr}.sa-detail dt{padding-bottom:0;border:0}.sa-modal .formgrid{grid-template-columns:1fr}.sa-app header h1{font-size:18px}.sa-tools{align-items:stretch}}
+
+.sa-app .sidebar-logo .logo strong { font-size: 25px; }
+.sa-app .sidebar-collapsed .sidebar-logo .logo { display:none; }
+@media(max-width:700px){
+ .sa-app > main, .sa-app:has(> aside.sidebar-collapsed) > main {margin-left:66px;width:calc(100% - 66px);}
+ .sa-app > aside:not(.sidebar-collapsed) {width:min(260px,85vw);box-shadow:0 0 0 100vmax #14244940;}
+ .sa-app header {height:auto;min-height:80px;gap:12px;align-items:flex-start;flex-direction:column;}
+ .sa-app header>div {text-align:left;}
+ .sa-app .toolbar {align-items:stretch;flex-direction:column;}
+ .sa-app .sa-tools label {min-width:0;flex-basis:100%;}
+ .sa-app .pagination {gap:12px;flex-wrap:wrap;}
+ .sa-app .logout {position:static;}
+}

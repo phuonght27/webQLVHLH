@@ -1,3 +1,4 @@
+import SuperAdmin from "./SuperAdmin";
 import ActionMenu from "./ActionMenu";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -309,6 +310,8 @@ const roleMenus = [
 ];
 
 function App() {
+  const [site, setSite] = useState(null);
+  useEffect(() => { api("site-configuration/").then(setSite).catch(() => {}); }, []);
   const [user, U] = useState(undefined),
     [section, S] = useState("home"),
     [error, E] = useState(""),
@@ -362,6 +365,8 @@ function toggleMenu(title) {
         toast={toast}
       />
     );
+
+  if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout} />;
 
   const visibleMenus = roleMenus
     .filter(menu => menu.roles.includes(user.role))
@@ -509,6 +514,7 @@ function toggleMenu(title) {
           </div>
         )}
         <div className="content">
+          {site?.announcement && <div className="alert" role="status">{site.announcement}</div>}
           {((user.role === "QLLH" && ["courses", "shifts", "classes", "schedules"].includes(section)) || (user.role === "QLCN" && ["courses", "shifts"].includes(section))) ? (
             <ClassManagement key={section} kind={section} user={user} notify={notify} />
           ) : section === "assignments" ? (
@@ -542,7 +548,7 @@ function toggleMenu(title) {
             />
           )}
         </div>
-        <footer>The Toeic Lab · Hệ thống quản lý vận hành lớp học</footer>
+        <footer>{site?.center_name || "The Toeic Lab"} · Hệ thống quản lý vận hành lớp học{site?.support_email && ` · ${site.support_email}`}{site?.support_phone && ` · ${site.support_phone}`}</footer>
       </main>
       {modal && (
         <div
@@ -2077,3 +2083,4 @@ function AllocationEditor({ assignment, done, notify }) {
     </form>
   );
 }
+

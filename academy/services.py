@@ -71,7 +71,10 @@ TITLES = {
 
 def classes_for(user):
     qs = Classroom.objects.filter(deleted_at=None)
-    if user.is_superuser or user.role == "QLCN":
+    if user.role == "SA":
+        return qs
+    qs = qs.filter(branch_id=user.branch_id)
+    if user.role == "QLCN":
         return qs
     if user.role == "QLLH":
         return qs.filter(manager=user)
@@ -82,6 +85,10 @@ def classes_for(user):
 
 def scoped(model, user):
     q = model.objects.all()
+    if user.role == "SA":
+        return q.filter(submitted_at__isnull=False) if model == Submission else q
+    if model in (Account, Room):
+        q = q.filter(branch_id=user.branch_id)
     if model == Account:
         if user.is_superuser:
             return q
@@ -106,13 +113,17 @@ def scoped(model, user):
 
         # Giáo viên và học viên: chỉ truy xuất tài khoản cá nhân
         return q.filter(pk=user.pk)
-    if model in (Course, Shift, Room, ExamType, RetakeCriterion):
+    if model in (Room, ExamType, RetakeCriterion):
+        return q.filter(is_active=True)
+    if model in (Course, Shift):
         return q
     if model == Classroom:
         return classes_for(user)
     if model in (Enrollment, Schedule, Session, Allocation):
         q = q.filter(classroom__in=classes_for(user))
     if model == Assignment:
+        if user.role == "QLCN":
+            q = q.filter(teacher__branch_id=user.branch_id)
         if user.role == "HV":
             q = q.filter(allocation__classroom__in=classes_for(user)).distinct()
         elif user.role == "GV":
@@ -135,6 +146,8 @@ def scoped(model, user):
 
 
 def can_write(kind, user):
+    if user.role == "SA":
+        return kind not in ["submissions"]
     if kind in ["assignments", "allocations", "comments", "exceptions"]:
         return user.role == "GV"
     if user.is_superuser:
@@ -231,3 +244,4 @@ def validate_active_parents(obj):
         )
     if isinstance(obj, Classroom) and (obj.course.archived_at or obj.course.deleted_at):
         raise ValidationError("Khóa học đã lưu trữ hoặc xóa.")
+
