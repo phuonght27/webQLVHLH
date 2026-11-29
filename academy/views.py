@@ -547,12 +547,22 @@ def records(r, kind, pk=None):
                 matching_ids = [g.pk for g in qs if (g.overall >= cutoff if overall_range == "gte8" else g.overall < cutoff)]
                 qs = qs.filter(pk__in=matching_ids)
         if kind == "accounts":
+            # Match the account visibility in scoped(), even for roles with no records yet.
+            if r.user.role == "SA" or r.user.is_superuser:
+                visible_roles = dict(Account.ROLE)
+            elif r.user.role == "QLCN":
+                visible_roles = {"QLLH", "GV", "HV"}
+            elif r.user.role == "QLLH":
+                visible_roles = {"HV"}
+            else:
+                visible_roles = {r.user.role}
             filter_options.append({
                 "name": "role",
                 "label": "Vai trò",
                 "choices": [
                     {"value": code, "label": label}
                     for code, label in Account.ROLE
+                    if code in visible_roles
                 ],
             })
             selected_role = r.GET.get("filter_role", "")
