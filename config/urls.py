@@ -1,10 +1,24 @@
 
 from django.urls import path, re_path
-from django.views.generic import TemplateView
+from django.http import FileResponse, HttpResponse
+from django.views.decorators.cache import never_cache
 from django.conf import settings
 from django.conf.urls.static import static
 from academy import views, homework, submission_updates, super_admin
 from academy import class_management, grade_entry, learning_data, retake_lookup
+
+@never_cache
+def frontend_index(request):
+    index = settings.BASE_DIR / "frontend" / "dist" / "index.html"
+    try:
+        return FileResponse(index.open("rb"), content_type="text/html; charset=utf-8")
+    except FileNotFoundError:
+        return HttpResponse(
+            "Giao diện chưa được build. Chạy npm run build --prefix frontend.",
+            status=503,
+            content_type="text/plain; charset=utf-8",
+        )
+
 
 urlpatterns = [
     path("api/site-configuration/", super_admin.public_configuration),
@@ -48,7 +62,7 @@ urlpatterns = [
 
     path("api/profile/update/", views.update_profile),
 
-    path("", TemplateView.as_view(template_name="index.html")),
+    path("", frontend_index),
 ]
 
 if settings.DEBUG:
