@@ -653,31 +653,8 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
     [busy, B] = useState(false),
     [show, SH] = useState(false),
     [email, SE] = useState("");
-  async function importAccounts(form) {
-    B(true);
-    E("");
-    try {
-      form.set("action", pending ? "create" : "validate");
-      const result = await api("bulk/accounts/", form);
-      if (pending) {
-        SEC(result.created);
-        setPending(null);
-      } else {
-        setPending({ form, count: result.count });
-      }
-    } catch (e) {
-      setPending(null);
-      E(e.message);
-    } finally {
-      B(false);
-    }
-  }
   async function submit(e) {
     e.preventDefault();
-    if (accountImport) {
-      await importAccounts(pending?.form ?? new FormData(e.currentTarget));
-      return;
-    }
     B(true);
     let d = Object.fromEntries(new FormData(e.target));
     if (mode === "login") d.remember = !!d.remember;
@@ -1728,8 +1705,31 @@ function Editor({ spec, run, notify, done }) {
         .then((d) => F(d.fields))
         .catch((e) => E(e.message));
   }, []);
+  async function importAccounts(form) {
+    B(true);
+    E("");
+    try {
+      form.set("action", pending ? "create" : "validate");
+      const result = await api("bulk/accounts/", form);
+      if (pending) {
+        SEC(result.created);
+        setPending(null);
+      } else {
+        setPending({ form, count: result.count });
+      }
+    } catch (e) {
+      setPending(null);
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
   async function submit(e) {
     e.preventDefault();
+    if (accountImport) {
+      await importAccounts(pending?.form ?? new FormData(e.currentTarget));
+      return;
+    }
     B(true);
     E("");
     try {
