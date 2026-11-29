@@ -1365,7 +1365,7 @@ if (kind === "grades" && detail?.gradePage) {
           <div className="account-management-buttons">
             <button type="button" onClick={exportRows}>⇩ &nbsp; Xuất CSV</button>
             {result.can_write && <button type="button" className="primary" onClick={() => open({type:"edit",kind})}>♙ &nbsp; Thêm tài khoản</button>}
-            {result.can_write && <button type="button" className="primary" onClick={() => open({type:"bulk",kind})}>♙ &nbsp; Tạo hàng loạt</button>}
+            {result.bulk_roles?.length > 0 && <button type="button" className="primary" onClick={() => open({type:"bulk", kind, roles: result.bulk_roles})}>♙ &nbsp; Tạo hàng loạt</button>}
           </div>
         </div>
       ) : (
@@ -1375,7 +1375,7 @@ if (kind === "grades" && detail?.gradePage) {
             <button className="primary">Tìm</button>
           </form>
           <div className="actions">
-            {["accounts", "grades", "allocations"].includes(kind) && result.can_write && <button onClick={() => open({type:"bulk",kind})}>⇧ Nhập hàng loạt</button>}
+            {["grades", "allocations"].includes(kind) && result.can_write && <button onClick={() => open({type:"bulk",kind})}>⇧ Nhập hàng loạt</button>}
             <button onClick={exportRows}>⇩ Xuất CSV</button>
             {["courses", "shifts", "classes", "schedules"].includes(kind) && <button className={archived ? "primary" : ""} onClick={() => { A(!archived); P(1); }}>▱ {archived ? "Đang lưu trữ" : "Lưu trữ"}</button>}
             {result.can_write && <button className="primary" onClick={() => open({type:"edit",kind})}>＋ Thêm mới</button>}
@@ -1696,15 +1696,40 @@ function Editor({ spec, run, notify, done }) {
   const [fields, F] = useState(null),
     [busy, B] = useState(false),
     [error, E] = useState(""),
-    [secret, SEC] = useState(null);
+    [secret, SEC] = useState(null),
+    [pending, setPending] = useState(null);
+  const accountImport = spec.type === "bulk" && spec.kind === "accounts";
   useEffect(() => {
     if (spec.type === "edit")
       api(`${spec.kind}/${spec.id ? spec.id + "/" : ""}?form=1`)
         .then((d) => F(d.fields))
         .catch((e) => E(e.message));
   }, []);
+  async function importAccounts(form) {
+    B(true);
+    E("");
+    try {
+      form.set("action", pending ? "create" : "validate");
+      const result = await api("bulk/accounts/", form);
+      if (pending) {
+        SEC(result.created);
+        setPending(null);
+      } else {
+        setPending({ form, count: result.count });
+      }
+    } catch (e) {
+      setPending(null);
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  }
   async function submit(e) {
     e.preventDefault();
+    if (accountImport) {
+      await importAccounts(pending?.form ?? new FormData(e.currentTarget));
+      return;
+    }
     B(true);
     E("");
     try {
@@ -1717,12 +1742,7 @@ function Editor({ spec, run, notify, done }) {
         await api(`retakes/${spec.id}/review/`, payload);
       } else if (spec.type === "bulk") {
         const rows = parseCSV(payload.csv);
-        const r = await api(`bulk/${spec.kind}/`, { rows });
-        if (spec.kind === "accounts") {
-          SEC(r.created);
-          B(false);
-          return;
-        }
+        await api(`bulk/${spec.kind}/`, { rows });
       } else {
         if (!confirm("Xác nhận lưu thông tin?")) {
           B(false);
@@ -1778,8 +1798,10 @@ function Editor({ spec, run, notify, done }) {
   return (
     <form onSubmit={submit}>
       <h2>
-        {spec.type === "bulk"
-          ? "Nhập dữ liệu hàng loạt"
+        {accountImport
+          ? pending ? "Xác nhận tạo tài khoản" : "Tạo tài khoản hàng loạt"
+          : spec.type === "bulk"
+            ? "Nhập dữ liệu hàng loạt"
           : spec.type === "review"
             ? "Xét duyệt yêu cầu học lại"
             : spec.id
@@ -1791,7 +1813,46 @@ function Editor({ spec, run, notify, done }) {
           {error}
         </div>
       )}
-      {spec.type === "bulk" ? (
+      {accountImport ? (
+        <>
+          <div hidden={Boolean(pending)}>
+            {spec.roles.length === 1 ? (
+              <>
+                <label>
+                  Vai trò
+                  <input type="text" value={spec.roles[0].label} readOnly />
+                </label>
+                <input type="hidden" name="role" value={spec.roles[0].value} />
+              </>
+            ) : (
+              <label>
+                Vai trò
+                <select name="role" required={!pending} defaultValue="">
+                  <option value="" disabled hidden>Chọn vai trò</option>
+                  {spec.roles.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            )}
+            <p className="muted">
+              Hàng đầu tiên của trang tính đầu tiên cần có 5 cột: Họ tên, Giới tính,
+              Số điện thoại, Email và Địa chỉ. Định dạng cột Số điện thoại
+              dưới dạng văn bản để giữ số 0 ở đầu.
+            </p>
+            <label>
+              Upload file Excel (.xls hoặc .xlsx)
+              <input name="file" type="file" accept=".xls,.xlsx" required={!pending} />
+            </label>
+            <p className="muted">Tối đa 200 dòng dữ liệu và 5 MB mỗi tệp.</p>
+          </div>
+          {pending && (
+            <p>
+              Tạo {pending.count} tài khoản vai trò <strong>
+                {spec.roles.find(({ value }) => value === pending.form.get("role"))?.label}
+              </strong> từ tệp <strong>{pending.form.get("file").name}</strong>?
+            </p>
+          )}
+        </>
+      ) : spec.type === "bulk" ? (
         <>
           <p className="muted">
             Nhập CSV tối đa 200 dòng. Lỗi ở một dòng sẽ hủy toàn bộ lần nhập.
@@ -1800,10 +1861,8 @@ function Editor({ spec, run, notify, done }) {
           <p>
             Tiêu đề cột:{" "}
             <code>
-              {spec.kind === "accounts"
-                ? "full_name,gender,phone,email,address,role"
-                : spec.kind === "allocations"
-                  ? "assignment,classroom,session,deadline"
+              {spec.kind === "allocations"
+                ? "assignment,classroom,session,deadline"
                   : "enrollment,exam_type,listening,reading,speaking,writing,exam_date,note"}
             </code>
           </p>
@@ -1903,14 +1962,14 @@ function Editor({ spec, run, notify, done }) {
         <p>Đang tải biểu mẫu…</p>
       )}
       <div className="formfooter">
-        <button type="button" onClick={done}>
-          Đóng
+        <button type="button" onClick={pending ? () => setPending(null) : done} disabled={busy}>
+          {pending ? "Quay lại" : "Đóng"}
         </button>
         <button
           className="primary"
           disabled={busy || (spec.type === "edit" && !fields)}
         >
-          {busy ? "Đang lưu…" : "Xác nhận"}
+          {busy ? "Đang xử lý…" : accountImport && !pending ? "Tạo" : "Xác nhận"}
         </button>
       </div>
     </form>
