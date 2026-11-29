@@ -1819,7 +1819,7 @@ function Editor({ spec, run, notify, done }) {
             <label>
               Vai trò
               <select name="role" required={!pending} defaultValue={spec.roles.length === 1 ? spec.roles[0].value : ""}>
-                <option value="" disabled>Chọn vai trò</option>
+                <option value="" disabled hidden>Chọn vai trò</option>
                 {spec.roles.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
