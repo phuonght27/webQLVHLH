@@ -1706,8 +1706,10 @@ function Editor({ spec, run, notify, done }) {
   const [fields, F] = useState(null),
     [busy, B] = useState(false),
     [error, E] = useState(""),
+    [fieldErrors, setFieldErrors] = useState({}),
     [secret, SEC] = useState(null),
     [pending, setPending] = useState(null);
+  const addingAccount = spec.type === "edit" && spec.kind === "accounts" && !spec.id;
   const accountImport = spec.type === "bulk" && spec.kind === "accounts";
   useEffect(() => {
     if (spec.type === "edit")
@@ -1745,6 +1747,25 @@ function Editor({ spec, run, notify, done }) {
     try {
       const form = new FormData(e.target);
       let payload = Object.fromEntries(form);
+      setFieldErrors({});
+      if (addingAccount) {
+        const errors = {};
+        for (const field of fields) {
+          const input = e.target.elements.namedItem(field.name);
+          if (field.required && !String(payload[field.name] ?? "").trim()) {
+            errors[field.name] = "Vui lòng nhập " + field.label.toLowerCase() + ".";
+          } else if (field.name === "phone" && !/^0[0-9]{9}$/.test(payload.phone.trim())) {
+            errors.phone = "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng 0.";
+          } else if (field.name === "email" && input?.validity.typeMismatch) {
+            errors.email = "Vui lòng nhập địa chỉ email hợp lệ.";
+          }
+        }
+        if (Object.keys(errors).length) {
+          setFieldErrors(errors);
+          B(false);
+          return;
+        }
+      }
       fields
         ?.filter((f) => f.type === "multi")
         .forEach((f) => (payload[f.name] = form.getAll(f.name)));
@@ -1774,7 +1795,13 @@ function Editor({ spec, run, notify, done }) {
       notify("Đã lưu dữ liệu thành công.");
       done();
     } catch (e) {
-      E(e.message);
+      const errors = addingAccount && e.fieldErrors;
+      if (errors) {
+        setFieldErrors(errors);
+        E(errors.__all__ || "");
+      } else {
+        E(e.message);
+      }
     }
     B(false);
   }
@@ -1806,7 +1833,7 @@ function Editor({ spec, run, notify, done }) {
       </>
     );
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} noValidate={addingAccount}>
       <h2>
         {accountImport
           ? pending ? "Xác nhận tạo tài khoản" : "Tạo tài khoản hàng loạt"
@@ -1947,6 +1974,8 @@ function Editor({ spec, run, notify, done }) {
                 {f.type === "select" || f.type === "multi" ? (
                   <select
                     name={f.name}
+                    aria-invalid={fieldErrors[f.name] ? true : undefined}
+                    aria-describedby={fieldErrors[f.name] ? `account-error-${f.name}` : undefined}
                     required={f.required}
                     multiple={f.type === "multi"}
                     defaultValue={f.value ?? (f.type === "multi" ? [] : "")}
@@ -1960,6 +1989,8 @@ function Editor({ spec, run, notify, done }) {
                 ) : f.type === "textarea" ? (
                   <textarea
                     name={f.name}
+                    aria-invalid={fieldErrors[f.name] ? true : undefined}
+                    aria-describedby={fieldErrors[f.name] ? `account-error-${f.name}` : undefined}
                     required={f.required}
                     maxLength={f.maxLength}
                     defaultValue={f.value || ""}
@@ -1967,6 +1998,8 @@ function Editor({ spec, run, notify, done }) {
                 ) : (
                   <input
                     name={f.name}
+                    aria-invalid={fieldErrors[f.name] ? true : undefined}
+                    aria-describedby={fieldErrors[f.name] ? `account-error-${f.name}` : undefined}
                     type={f.type}
                     required={f.required}
                     maxLength={f.maxLength}
@@ -1979,6 +2012,11 @@ function Editor({ spec, run, notify, done }) {
                         : (f.value ?? "")
                     }
                   />
+                )}
+                {fieldErrors[f.name] && (
+                  <small id={`account-error-${f.name}`} role="alert" className="field-error">
+                    {fieldErrors[f.name]}
+                  </small>
                 )}
               </label>
             );
