@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, downloadApi } from './api';
 import ActionMenu from './ActionMenu';
+import AssignmentSearch from './AssignmentSearch';
 import SidebarIcon from './SidebarIcon';
 import LearningData from './LearningData';
 import './super-admin.css';
@@ -23,18 +24,19 @@ function Modal({title,close,children}) {return <div className="overlay"><section
 export default function SuperAdmin({user,onLogout}) {
  const [expandedGroups,setExpandedGroups]=useState({});
  const [kind,setKind]=useState('overview'),[overview,setOverview]=useState(null),[result,setResult]=useState(null),[detail,setDetail]=useState(null),[modal,setModal]=useState(null);
+ const [assignmentQuery,setAssignmentQuery]=useState(''),[assignmentSearchVersion,repeatAssignmentSearch]=useState(0);
  const [branch,setBranch]=useState(''),[q,setQ]=useState(''),[active,setActive]=useState('1'),[page,setPage]=useState(1),[relation,setRelation]=useState(null);
  const [error,setError]=useState(''),[toast,setToast]=useState(''),[version,refresh]=useState(0),[configuration,setConfiguration]=useState(null),[collapsed,collapse]=useState(()=>window.innerWidth<700);
  useEffect(()=>{const media=window.matchMedia("(max-width: 700px)");const resize=event=>collapse(event.matches);media.addEventListener("change",resize);return()=>media.removeEventListener("change",resize);},[]);
  async function common(){const [o,c]=await Promise.all([api('super-admin/overview/'),api('site-configuration/')]);setOverview(o);setConfiguration(c);}
  useEffect(()=>{common().catch(e=>setError(e.message));},[version]);
- function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.length>1&&items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setDetail(null);setResult(null);setQ('');setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.length>1&&items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
  useEffect(()=>{
   let live=true;setError('');
   if(['overview','backup','configuration','summary'].includes(kind))return;
   const endpoint=kind==='logs'?`super-admin/logs/?page=${page}&q=${encodeURIComponent(q)}`:`super-admin/${kind}/?page=${page}&branch=${branch}&active=${active}&q=${encodeURIComponent(q)}${relation?`&relation=${relation.relation}&value=${relation.value}`:''}`;
   api(endpoint).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};
- },[kind,branch,q,active,page,relation,version]);
+ },[kind,branch,q,active,page,relation,version,assignmentSearchVersion]);
  async function show(row){setError('');try{setDetail(await api(`super-admin/${kind}/${row.id}/`));}catch(e){setError(e.message);}}
  async function edit(row=null){setError('');try{const schema=await api(`super-admin/${kind}/${row?row.id+'/':''}?form=1`);setModal({type:'edit',row,schema:schema.fields});}catch(e){setError(e.message);}}
  function changed(message='Đã lưu thay đổi.'){setModal(null);setToast(message);setTimeout(()=>setToast(''),5000);refresh(v=>v+1);if(detail)api(`super-admin/${kind}/${detail.id}/`).then(setDetail).catch(e=>setError(e.message));}
@@ -77,7 +79,7 @@ export default function SuperAdmin({user,onLogout}) {
  {detail.files&&<FileViewer files={detail.files}/>} {kind==='assignments'&&<UploadAssignment id={detail.id} saved={()=>changed('Đã cập nhật tệp đề bài.')}/>}
  {detail.history?.length>0&&<History rows={detail.history} title="Lịch sử điểm"/>}<History rows={detail.audit||[]} title="Lịch sử quản trị"/>
  </section></>:<><div className="toolbar"><div><h2>{labels[kind]}</h2><p className="muted">Quản trị dữ liệu thật · Mọi thay đổi đều lưu người thực hiện và lý do.</p></div>{result?.can_create&&<button className="primary" onClick={()=>edit()}>＋ Thêm mới</button>}</div>
- <div className="sa-tools"><label>Tìm kiếm<input aria-label="Tìm kiếm dữ liệu" placeholder="Mã, tên, nội dung…" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label><label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{overview?.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label><button onClick={()=>refresh(v=>v+1)}>↻ Tải lại</button><button onClick={()=>downloadApi(`super-admin/${kind}/?format=csv&branch=${branch}&active=${active}&q=${encodeURIComponent(q)}`,null,'GET').catch(e=>setError(e.message))}>Xuất CSV</button></div>
+ <div className="sa-tools">{kind==='assignments'?<AssignmentSearch value={assignmentQuery} onChange={setAssignmentQuery} onSearch={value=>{setQ(value);setPage(1);repeatAssignmentSearch(v=>v+1);}}/>:<label>Tìm kiếm<input aria-label="Tìm kiếm dữ liệu" placeholder="Mã, tên, nội dung…" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label>}<label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{overview?.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label><button onClick={()=>refresh(v=>v+1)}>↻ Tải lại</button><button onClick={()=>downloadApi(`super-admin/${kind}/?format=csv&branch=${branch}&active=${active}&q=${encodeURIComponent(q)}`,null,'GET').catch(e=>setError(e.message))}>Xuất CSV</button></div>
  {relation&&<p className="sa-relation">Đang lọc dữ liệu liên quan <button onClick={()=>setRelation(null)}>Bỏ lọc</button></p>}
  <section className="card sa-table"><div className="tablewrap"><table><thead><tr><th>Mã / Nội dung</th>{result?.columns.slice(0,5).map(c=><th key={c.name}>{c.label}</th>)}<th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td><b>{r.label}</b></td>{result.columns.slice(0,5).map(c=><td key={c.name}>{r.labels[c.name]?.slice(0,130)}</td>)}<td>{r.status||(r.active?'Đang hoạt động':'Đã lưu trữ')}</td><td>{tools(r)}</td></tr>)}</tbody></table></div>{!result?<p className="empty">Đang tải dữ liệu…</p>:!result.rows.length&&<p className="empty">Không có dữ liệu phù hợp.</p>}<Pagination page={page} total={result?.total||0} change={setPage}/></section></>}
  </div><footer>{configuration?.center_name||'The Toeic Lab'}{configuration?.support_email&&` · ${configuration.support_email}`}{configuration?.support_phone&&` · ${configuration.support_phone}`}</footer></main>

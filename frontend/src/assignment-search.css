@@ -1,0 +1,66 @@
+.assignment-search {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 0 1 590px;
+  min-width: 0;
+  margin: 0;
+}
+.assignment-search .assignment-search-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.assignment-search svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.assignment-search-input > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: #3c5df6;
+  pointer-events: none;
+}
+.assignment-search .assignment-search-input input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 10px 14px 10px 44px;
+  border: 1px solid #e0e5ef;
+  border-radius: 5px;
+  box-shadow: 0 1px 3px #20375c08;
+  font-size: 13px;
+}
+.assignment-search .assignment-search-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  margin: 0;
+  border: 1px solid #b7c5fb;
+  border-radius: 5px;
+  background: #fff;
+  color: #3659e3;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.assignment-search .assignment-search-submit:hover,
+.assignment-search .assignment-search-submit:active {
+  background: #3c5df6;
+  border-color: #3c5df6;
+  color: #fff;
+}
+.assignment-search .assignment-search-submit:focus-visible {
+  outline: 3px solid #a8baff;
+  outline-offset: 3px;
+}
+@media (max-width: 650px) {
+  .assignment-search { flex-basis: 100%; width: 100%; gap: 10px; }
+  .assignment-search .assignment-search-submit { padding: 0 12px; }
+}
