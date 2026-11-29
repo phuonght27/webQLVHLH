@@ -23,7 +23,15 @@ export async function api(path, body, method) {
   const d = await response
     .json()
     .catch(() => ({ error: "Máy chủ không trả về dữ liệu hợp lệ." }));
-  if (!response.ok) throw new Error(formatError(d.error));
+  if (!response.ok) {
+    const error = new Error(formatError(d.error));
+    if (d.error && typeof d.error === "object" && !Array.isArray(d.error)) {
+      error.fieldErrors = Object.fromEntries(
+        Object.entries(d.error).map(([field, value]) => [field, formatError(value)]),
+      );
+    }
+    throw error;
+  }
   if (d.csrf) csrf = d.csrf;
   return d;
 }
