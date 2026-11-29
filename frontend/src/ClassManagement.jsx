@@ -58,7 +58,14 @@ export default function ClassManagement({ kind, user, notify }) {
     setBusy(true); setError("");
     try {
       await api(action.endpoint || endpoint(action.kind || kind, action.id), action.action ? { _action: action.action } : null, action.action ? "PATCH" : "DELETE");
-      setAction(null); notify("Đã cập nhật dữ liệu thành công."); await load();
+      const courseMessages = {
+        archive: "Lưu trữ khóa học thành công",
+        restore: "Khôi phục khóa học thành công",
+      };
+      const message = kind === "courses"
+        ? courseMessages[action.action] || "Xóa khóa học thành công"
+        : "Đã cập nhật dữ liệu thành công.";
+      setAction(null); notify(message); await load();
     } catch (e) { setError(e.message); setAction(null); }
     finally { setBusy(false); }
   }
@@ -68,10 +75,31 @@ export default function ClassManagement({ kind, user, notify }) {
     return <ActionMenu>
       {kind === "classes" && <button onClick={async () => { try { setDetail(await api(endpoint("classes", row.id))); showHistory(false); } catch (e) { setError(e.message); } }}>◉ Xem chi tiết</button>}
       {!archived && kind !== "shifts" && <button disabled={(kind === "classes" && row.status === "Đã kết thúc") || (kind === "schedules" && row.past)} title={row.past ? "Buổi đã diễn ra không được sửa" : ""} onClick={() => openEditor(row)}>✎ Chỉnh sửa</button>}
-      <button className={!archived && catalogue && !row.used ? "danger" : ""} onClick={() => setAction({ id: kind === "schedules" ? row.id : id,
+      {kind === "courses" ? (
+        <>
+          <button onClick={() => {
+            setError("");
+            setAction({
+              id,
+              action: archived ? "restore" : "archive",
+              message: `${archived ? "Khôi phục" : "Lưu trữ"} khóa học “${row.name}”?`,
+            });
+          }}>{archived ? "Khôi phục" : "Lưu trữ"}</button>
+          {!archived && (
+            <button className="danger" onClick={() => {
+              if (row.used) {
+                setError("Khóa học đã được sử dụng trong lớp học nên không thể xóa.");
+                return;
+              }
+              setError("");
+              setAction({ id, message: `Xóa khóa học “${row.name}”?` });
+            }}>Xóa</button>
+          )}
+        </>
+      ) : <button className={!archived && catalogue && !row.used ? "danger" : ""} onClick={() => setAction({ id: kind === "schedules" ? row.id : id,
         endpoint: kind === "schedules" ? `class-management/sessions/${row.id}/visibility/` : undefined,
         action: archived ? "restore" : !catalogue || row.used ? "archive" : null,
-        message: kind === "schedules" ? `${archived ? "Khôi phục" : "Chỉ ẩn"} Buổi ${row.number} · ${row.classroom} · ${displayDate(row.date)}? Các buổi khác, bài tập và điểm không thay đổi.` : archived ? "Khôi phục dữ liệu đã lưu trữ?" : !catalogue || row.used ? "Ẩn dữ liệu khỏi danh sách đang hoạt động? Lịch sử và bài tập được giữ lại." : "Bạn có chắc chắn muốn xóa dữ liệu chưa sử dụng này?" })}>{archived ? "↶ Khôi phục" : !catalogue || row.used ? "◉ Ẩn" : "▤ Xóa"}</button>
+        message: kind === "schedules" ? `${archived ? "Khôi phục" : "Chỉ ẩn"} Buổi ${row.number} · ${row.classroom} · ${displayDate(row.date)}? Các buổi khác, bài tập và điểm không thay đổi.` : archived ? "Khôi phục dữ liệu đã lưu trữ?" : !catalogue || row.used ? "Ẩn dữ liệu khỏi danh sách đang hoạt động? Lịch sử và bài tập được giữ lại." : "Bạn có chắc chắn muốn xóa dữ liệu chưa sử dụng này?" })}>{archived ? "↶ Khôi phục" : !catalogue || row.used ? "◉ Ẩn" : "▤ Xóa"}</button>}
     </ActionMenu>;
   }
   return <div className="class-management">
@@ -86,7 +114,7 @@ export default function ClassManagement({ kind, user, notify }) {
     </> : <>
       <h2>{titles[kind]}</h2>
       <div className="cm-toolbar"><form onSubmit={e => { e.preventDefault(); setSearch(query.trim()); }}><input aria-label="Từ khóa tìm kiếm" value={query} onChange={e => setQuery(e.target.value)} placeholder={catalogue ? "⌕  Nhập từ khóa tìm kiếm..." : "⌕  Nhập mã lớp, khóa học hoặc giáo viên..."} /><button className="primary">Tìm</button></form>
-        <div>{canWrite && !archived && <button className="primary" disabled={!options} onClick={() => openEditor(null)}>＋ Tạo {singular[kind]}</button>}<button className={archived ? "primary" : ""} onClick={() => setArchived(!archived)}>♧ {archived ? "Đang lưu trữ" : "Lưu trữ"}</button></div>
+        <div>{canWrite && !archived && <button className="primary" disabled={!options} onClick={() => openEditor(null)}>＋ Tạo {singular[kind]}</button>}<button className={archived ? "primary" : ""} onClick={() => { setRows(null); setArchived(!archived); }} aria-pressed={archived}>♧ {archived && kind === "courses" ? "Danh sách khóa học" : archived ? "Đang lưu trữ" : "Lưu trữ"}</button></div>
       </div>
       {!catalogue && <div className="card cm-filters"><label>Khóa học<select aria-label="Lọc khóa học" value={pendingFilters.course || ""} onChange={e => chooseFilter("course", e.target.value)}><option value="">Tất cả khóa học</option>{options?.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         {kind === "classes" ? <label>Trạng thái<select value={pendingFilters.status || ""} onChange={e => chooseFilter("status", e.target.value)}><option value="">Tất cả trạng thái</option>{["Chưa bắt đầu", "Đang hoạt động", "Đã kết thúc"].map(s => <option key={s}>{s}</option>)}</select></label> : <>
