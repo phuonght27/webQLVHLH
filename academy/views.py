@@ -708,8 +708,23 @@ def records(r, kind, pk=None):
             return JsonResponse({"ok": True})
         before = row(kind, obj) if obj else None
         f = form_for(kind, r.user, payload, obj)
-        if not f.is_valid():
-            return JsonResponse({"error": f.errors.get_json_data()}, status=400)
+        f.is_valid()
+        if kind == "accounts" and not obj:
+            phone = f.cleaned_data.get("phone")
+            if phone is not None and not (
+                len(phone) == 10 and phone.startswith("0") and phone.isascii() and phone.isdigit()
+            ):
+                f.add_error("phone", "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng 0.")
+            email = f.cleaned_data.get("email")
+            if email and Account.objects.filter(email__iexact=email).exists():
+                f.add_error("email", "Email này đã được sử dụng.")
+        if f.errors:
+            errors = f.errors.get_json_data()
+            if kind == "accounts" and not obj:
+                for error in errors.get("email", []):
+                    if error["code"] == "unique":
+                        error["message"] = "Email này đã được sử dụng."
+            return JsonResponse({"error": errors}, status=400)
         target = f.save(commit=False)
         temporary = None
         if kind == "accounts" and not obj:
