@@ -1816,13 +1816,23 @@ function Editor({ spec, run, notify, done }) {
       {accountImport ? (
         <>
           <div hidden={Boolean(pending)}>
-            <label>
-              Vai trò
-              <select name="role" required={!pending} defaultValue={spec.roles.length === 1 ? spec.roles[0].value : ""}>
-                <option value="" disabled hidden>Chọn vai trò</option>
-                {spec.roles.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
+            {spec.roles.length === 1 ? (
+              <>
+                <label>
+                  Vai trò
+                  <input type="text" value={spec.roles[0].label} readOnly />
+                </label>
+                <input type="hidden" name="role" value={spec.roles[0].value} />
+              </>
+            ) : (
+              <label>
+                Vai trò
+                <select name="role" required={!pending} defaultValue="">
+                  <option value="" disabled hidden>Chọn vai trò</option>
+                  {spec.roles.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            )}
             <p className="muted">
               Hàng đầu tiên của trang tính đầu tiên cần có 5 cột: Họ tên, Giới tính,
               Số điện thoại, Email và Địa chỉ. Định dạng cột Số điện thoại
