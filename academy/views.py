@@ -15,6 +15,7 @@ from django.http import JsonResponse, FileResponse, Http404
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+from .account_import import account_import_roles, read_account_workbook
 from .models import *
 from .services import *
 
@@ -613,6 +614,7 @@ def records(r, kind, pk=None):
                 "filters": filter_options,
                 "status_options": status_options,
                 "can_write": can_write(kind, r.user),
+                **({"bulk_roles": account_import_roles(r.user)} if kind == "accounts" else {}),
                 "role": r.user.role,
             }
         )
@@ -813,8 +815,9 @@ def bulk(r, kind):
         return blocked
     if kind not in ["accounts", "grades", "allocations"] or not can_write(kind, r.user):
         return denied()
-    d = data(r)
-    rows = d.get("rows", [])
+    if kind == "accounts":
+        return bulk_accounts(r)
+    rows = data(r).get("rows", [])
     if not 1 <= len(rows) <= 200:
         raise ValidationError("Mỗi lần nhập từ 1 đến 200 dòng.")
     output = []
@@ -824,11 +827,6 @@ def bulk(r, kind):
             if not f.is_valid():
                 raise ValidationError(f"Dòng {index}: {f.errors.as_text()}")
             obj = f.save(commit=False)
-            password = None
-            if kind == "accounts":
-                password = secrets.token_urlsafe(12)
-                obj.set_password(password)
-                obj.created_by = r.user
             if kind == "allocations":
                 if obj.assignment.teacher_id != r.user.pk and not r.user.is_superuser:
                     raise ValidationError("Bài tập không thuộc giáo viên hiện tại.")
@@ -847,10 +845,64 @@ def bulk(r, kind):
             output.append(
                 {
                     "code": getattr(obj, "username", obj.pk),
-                    "temporary_password": password,
+                    "temporary_password": None,
                 }
             )
     return JsonResponse({"ok": True, "created": output})
+
+
+@transaction.atomic
+def bulk_accounts(r):
+    allowed = {choice["value"] for choice in account_import_roles(r.user)}
+    if not allowed:
+        return denied()
+    preview = False
+    if r.content_type == "multipart/form-data":
+        role = r.POST.get("role")
+        if role not in allowed:
+            return denied()
+        action = r.POST.get("action")
+        if action not in ("validate", "create"):
+            raise ValidationError("Hãy kiểm tra tệp và xác nhận tạo tài khoản.")
+        preview = action == "validate"
+        rows = [
+            (number, {**values, "role": role})
+            for number, values in read_account_workbook(r.FILES.get("file"))
+        ]
+    else:
+        payloads = data(r).get("rows")
+        if not isinstance(payloads, list) or not 1 <= len(payloads) <= 200:
+            raise ValidationError("Mỗi lần nhập từ 1 đến 200 dòng.")
+        rows = enumerate(payloads, 1)
+
+    accounts = []
+    emails = set()
+    for number, payload in rows:
+        if not isinstance(payload, dict) or payload.get("role") not in allowed:
+            return denied()
+        form = form_for("accounts", r.user, payload)
+        if not form.is_valid():
+            raise ValidationError(f"Dòng {number}: {form.errors.as_text()}")
+        account = form.save(commit=False)
+        if account.email in emails:
+            raise ValidationError(f"Dòng {number}: Email bị trùng trong danh sách.")
+        emails.add(account.email)
+        account.branch = r.user.branch
+        account.created_by = r.user
+        validate_active_parents(account)
+        accounts.append(account)
+
+    if preview:
+        return JsonResponse({"ok": True, "count": len(accounts)})
+
+    created = []
+    for account in accounts:
+        password = secrets.token_urlsafe(12)
+        account.set_password(password)
+        account.save()
+        audit(r.user, "bulk_create", account)
+        created.append({"code": account.username, "temporary_password": password})
+    return JsonResponse({"ok": True, "created": created})
 
 
 @api
