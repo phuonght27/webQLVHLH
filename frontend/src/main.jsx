@@ -1408,25 +1408,35 @@ if (kind === "grades" && detail?.gradePage) {
         <button type="button" className="danger" onClick={() => { FL({}); Q(""); SQ(""); P(1); }}>× Xóa bộ lọc</button>
       </div>}
       {!gradeMode && <div id={accountMode ? "account-filter-panel" : undefined} className={accountMode ? "filters account-management-filters" : "filters"}>
-        {result.filters?.map((f) => (
-          <label key={f.name}>
-            {f.label}
-            <select
-              value={filters[f.name] || ""}
-              onChange={(e) => {
-                FL({ ...filters, [f.name]: e.target.value });
-                P(1);
-              }}
-            >
-              <option value="">Tất cả</option>
-              {f.choices.map((c) => (
-                <option value={c.value} key={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
+        {result.filters?.map((f) => {
+          if (accountMode && f.name === "role" && f.choices.length === 1) {
+            return (
+              <label key={f.name}>
+                {f.label}
+                <input type="text" value={f.choices[0].label} readOnly />
+              </label>
+            );
+          }
+          return (
+            <label key={f.name}>
+              {f.label}
+                <select
+                  value={filters[f.name] || ""}
+                  onChange={(e) => {
+                    FL({ ...filters, [f.name]: e.target.value });
+                    P(1);
+                  }}
+                >
+                  <option value="">Tất cả</option>
+                  {f.choices.map((c) => (
+                    <option value={c.value} key={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+            </label>
+          );
+        })}
         <label>
           Trạng thái
           <select
@@ -1910,53 +1920,69 @@ function Editor({ spec, run, notify, done }) {
         </>
       ) : fields ? (
         <div className="formgrid">
-          {fields.map((f) => (
-            <label
-              key={f.name}
-              className={
-                f.type === "textarea" || f.type === "multi" ? "wide" : ""
-              }
-            >
-              {f.label}
-              {f.required && <em> *</em>}
-              {f.type === "select" || f.type === "multi" ? (
-                <select
-                  name={f.name}
-                  required={f.required}
-                  multiple={f.type === "multi"}
-                  defaultValue={f.value ?? (f.type === "multi" ? [] : "")}
-                >
-                  {f.choices.map((c) => (
-                    <option value={c.value} key={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              ) : f.type === "textarea" ? (
-                <textarea
-                  name={f.name}
-                  required={f.required}
-                  maxLength={f.maxLength}
-                  defaultValue={f.value || ""}
-                />
-              ) : (
-                <input
-                  name={f.name}
-                  type={f.type}
-                  required={f.required}
-                  maxLength={f.maxLength}
-                  step={f.type === "number" ? "0.5" : undefined}
-                  min={f.type === "number" ? 0 : undefined}
-                  max={f.type === "number" ? 10 : undefined}
-                  defaultValue={
-                    f.type === "datetime-local"
-                      ? f.value?.slice(0, 16)
-                      : (f.value ?? "")
-                  }
-                />
-              )}
-            </label>
-          ))}
+          {fields.map((f) => {
+            const roles = spec.kind === "accounts" && f.name === "role"
+              ? f.choices?.filter(({ value }) => value)
+              : null;
+            if (roles?.length === 1) {
+              return (
+                <React.Fragment key={f.name}>
+                  <label>
+                    {f.label}
+                    <input type="text" value={roles[0].label} readOnly />
+                  </label>
+                  <input type="hidden" name={f.name} value={roles[0].value} />
+                </React.Fragment>
+              );
+            }
+            return (
+              <label
+                key={f.name}
+                className={
+                  f.type === "textarea" || f.type === "multi" ? "wide" : ""
+                }
+              >
+                {f.label}
+                {f.required && <em> *</em>}
+                {f.type === "select" || f.type === "multi" ? (
+                  <select
+                    name={f.name}
+                    required={f.required}
+                    multiple={f.type === "multi"}
+                    defaultValue={f.value ?? (f.type === "multi" ? [] : "")}
+                  >
+                    {f.choices.map((c) => (
+                      <option value={c.value} key={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : f.type === "textarea" ? (
+                  <textarea
+                    name={f.name}
+                    required={f.required}
+                    maxLength={f.maxLength}
+                    defaultValue={f.value || ""}
+                  />
+                ) : (
+                  <input
+                    name={f.name}
+                    type={f.type}
+                    required={f.required}
+                    maxLength={f.maxLength}
+                    step={f.type === "number" ? "0.5" : undefined}
+                    min={f.type === "number" ? 0 : undefined}
+                    max={f.type === "number" ? 10 : undefined}
+                    defaultValue={
+                      f.type === "datetime-local"
+                        ? f.value?.slice(0, 16)
+                        : (f.value ?? "")
+                    }
+                  />
+                )}
+              </label>
+            );
+          })}
         </div>
       ) : (
         <p>Đang tải biểu mẫu…</p>
