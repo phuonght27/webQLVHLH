@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -28,6 +30,18 @@ def account_import_roles(user):
         for code, label in Account.ROLE
         if code in allowed.get(user.role, ()) and user.branch_id
     ]
+
+
+def normalize_account_phone(value):
+    phone = re.sub(r"[\s-]+", "", value.strip())
+    # Excel numeric cells may be returned as a float and lose the leading zero.
+    if re.fullmatch(r"[0-9]+\.0+", phone):
+        phone = phone.split(".", 1)[0]
+    if re.fullmatch(r"\+?84[0-9]{9}", phone):
+        return "0" + phone[-9:]
+    if re.fullmatch(r"[1-9][0-9]{8}", phone):
+        return "0" + phone
+    return phone
 
 
 def read_account_workbook(upload):
@@ -71,7 +85,11 @@ def read_account_workbook(upload):
     rows = []
     for number, values in enumerate(cells[1:], 2):
         if any(value != "" for value in values):
-            rows.append((number, dict(zip(headers, (str(value).strip() for value in values)))))
+            row = dict(zip(headers, (str(value).strip() for value in values)))
+            gender = unicodedata.normalize("NFC", row["gender"]).casefold()
+            row["gender"] = {"nam": "Nam", "nữ": "Nữ"}.get(gender, row["gender"])
+            row["phone"] = normalize_account_phone(row["phone"])
+            rows.append((number, row))
     if not rows:
         raise ValidationError("Tệp Excel rỗng. Hãy bổ sung ít nhất một dòng dữ liệu.")
     return rows
