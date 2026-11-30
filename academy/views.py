@@ -57,8 +57,6 @@ def account_matches_search(account, query):
         if not name_parts:
             return False
         given_name = unicodedata.normalize("NFC", name_parts[-1].casefold())
-        if keyword.isascii():
-            return keyword == search_name(given_name)
         return keyword == given_name
 
     if keyword in account.username.casefold() or keyword in account.email.casefold():
