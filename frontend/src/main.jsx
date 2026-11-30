@@ -1336,8 +1336,17 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     [filters, FL] = useState({}),
     [filterOpen, setFilterOpen] = useState(false);
   useEffect(() => {
+    if (kind !== "accounts" || q.trim() === query) return;
+    const timer = setTimeout(() => {
+      SQ(q.trim());
+      P(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [kind, q, query]);
+
+  useEffect(() => {
     let current = true;
-    D(null);
+    if (kind !== "accounts") D(null);
     run(async () => {
       const response = await api(
         `${kind}/?q=${encodeURIComponent(query)}&page=${page}&archived=${archived ? 1 : 0}&status=${encodeURIComponent(status)}&${new URLSearchParams(Object.fromEntries(Object.entries(filters).map(([k, v]) => ["filter_" + k, v])))}`,
@@ -1428,7 +1437,7 @@ if (kind === "grades" && detail?.gradePage) {
         <div className="account-management-toolbar">
           <div className="account-management-search">
             {filterButton}
-            <form onSubmit={e => { e.preventDefault(); SQ(q); P(1); }}>
+            <form onSubmit={e => { e.preventDefault(); SQ(q.trim()); P(1); }}>
               <input aria-label="Tìm tài khoản" value={q} onChange={e => Q(e.target.value)} placeholder="Nhập họ tên, mã tài khoản, email hoặc số điện thoại…" />
               <button className="primary" type="submit">Tìm kiếm</button>
             </form>
