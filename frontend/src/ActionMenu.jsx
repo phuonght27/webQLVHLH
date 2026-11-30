@@ -7,7 +7,7 @@ function actions(children) {
 }
 
 // Count only actions actually rendered for this row and role; retain single actions.
-export default function ActionMenu({ children }) {
+export default function ActionMenu({ children, forceMenu = false }) {
   const items = actions(children);
   const [open, setOpen] = useState(false), [position, setPosition] = useState(null);
   const trigger = useRef(null), panel = useRef(null), id = useId();
@@ -45,7 +45,7 @@ export default function ActionMenu({ children }) {
     function outsideResize() { close(); }
     return () => { document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',key); window.removeEventListener('resize',outsideResize); window.removeEventListener('scroll',scroll,true); };
   }, [open]);
-  if (items.length <= 1) return <>{items}</>;
+  if (items.length <= 1 && !forceMenu) return <>{items}</>;
   return <><button type="button" ref={trigger} className="row-action-trigger" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={event => { event.stopPropagation(); setOpen(value => !value); }}>
     Thao tác <span aria-hidden="true">▾</span>
   </button>{open && createPortal(<div id={id} ref={panel} className="row-action-menu" role="menu" aria-label="Thao tác" style={{...position,visibility:position ? 'visible' : 'hidden'}}>

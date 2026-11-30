@@ -206,7 +206,8 @@ def manage(r, kind, pk=None):
                 "used": Classroom.objects.filter(course=c).exists(), "archived": bool(c.archived_at)} for c in qs]
         else:
             rows = [{"id": s.pk, "name": s.name, "start": s.start.strftime("%H:%M"), "end": s.end.strftime("%H:%M"),
-                "used": Schedule.objects.filter(shift=s).exists(), "archived": bool(s.archived_at)} for s in qs]
+                "used": Schedule.objects.filter(shift=s).exists() or Session.objects.filter(shift=s).exists(),
+                "archived": bool(s.archived_at)} for s in qs]
         return JsonResponse({"rows": rows, "can_write": r.user.role == "QLCN"})
     if kind == "classes":
         qs = classes_for(r.user).select_related("course", "teacher", "manager")

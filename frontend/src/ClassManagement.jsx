@@ -79,6 +79,17 @@ export default function ClassManagement({ kind, user, notify }) {
   function rowActions(row) {
     const id = kind === "schedules" ? row.schedule_id : row.id;
     if (!canWrite) return <span className="cm-muted">Chỉ xem</span>;
+    if (kind === "shifts") return <ActionMenu forceMenu>
+      <button onClick={() => {
+        setError("");
+        setAction({ id, action: archived ? "restore" : "archive",
+          message: `${archived ? "Khôi phục" : "Lưu trữ"} ca học “${row.name}”?` });
+      }}>{archived ? "Khôi phục" : "Lưu trữ"}</button>
+      {!archived && !row.used && <button className="danger" onClick={() => {
+        setError("");
+        setAction({ id, message: `Xóa ca học “${row.name}”? Chỉ ca chưa có dữ liệu liên quan mới được xóa.` });
+      }}>Xóa</button>}
+    </ActionMenu>;
     return <ActionMenu>
       {kind === "classes" && <button onClick={async () => { try { setDetail(await api(endpoint("classes", row.id))); showHistory(false); } catch (e) { setError(e.message); } }}>◉ Xem chi tiết</button>}
       {!archived && kind !== "shifts" && <button disabled={kind === "classes" && row.status === "Đã kết thúc"} onClick={() => openEditor(row)}>{kind === "schedules" ? "✎ Chỉnh sửa lịch học" : "✎ Chỉnh sửa"}</button>}
