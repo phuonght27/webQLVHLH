@@ -1336,15 +1336,6 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     [filters, FL] = useState({}),
     [filterOpen, setFilterOpen] = useState(false);
   useEffect(() => {
-    if (kind !== "accounts" || q.trim() === query) return;
-    const timer = setTimeout(() => {
-      SQ(q.trim());
-      P(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [kind, q, query]);
-
-  useEffect(() => {
     let current = true;
     if (kind !== "accounts") D(null);
     run(async () => {
