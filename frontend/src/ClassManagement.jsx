@@ -14,7 +14,7 @@ const displayDate = value => value ? value.split("-").reverse().join("/") : "—
 function Modal({ title, close, children }) {
   return <div className="overlay cm-overlay"><section className="modal cm-modal" role="dialog" aria-modal="true" aria-label={title}><button type="button" className="close" aria-label="Đóng" onClick={close}>×</button><h2>{title}</h2>{children}</section></div>;
 }
-function Confirmation({ title, message, confirm, cancel, busy }) {
+export function Confirmation({ title, message, confirm, cancel, busy }) {
   return <div className="overlay cm-confirm-overlay"><section className="modal cm-confirm" role="dialog" aria-modal="true" aria-label={title}><h2>{title}</h2><p>{message}</p><div className="cm-footer"><button type="button" disabled={busy} onClick={cancel}>Hủy</button><button type="button" className="primary" disabled={busy} onClick={confirm}>{busy ? "Đang lưu…" : "Xác nhận"}</button></div></section></div>;
 }
 

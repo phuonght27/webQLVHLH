@@ -8,7 +8,7 @@ import SidebarIcon from "./SidebarIcon";
 import "./sidebar-icons.css";
 import { api } from "./api";
 import Homework from "./Homework";
-import ClassManagement from "./ClassManagement";
+import ClassManagement, { Confirmation } from "./ClassManagement";
 import ManagerPassword from "./ManagerPassword";
 import GradeEntry from "./GradeEntry";
 import LearningData from "./LearningData";
@@ -1334,7 +1334,10 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     [detail, DE] = useState(null),
     [status, SS] = useState(""),
     [filters, FL] = useState({}),
-    [filterOpen, setFilterOpen] = useState(false);
+    [filterOpen, setFilterOpen] = useState(false),
+    [classAction, setClassAction] = useState(null),
+    [classActionBusy, setClassActionBusy] = useState(false);
+  const branchClasses = user.role === "QLCN" && kind === "classes";
   useEffect(() => {
     let current = true;
     if (kind !== "accounts") D(null);
@@ -1347,6 +1350,11 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     return () => { current = false; };
   }, [kind, query, page, archived, refresh, status, JSON.stringify(filters)]);
   async function act(id, action) {
+    if (branchClasses && ["archive", "restore"].includes(action)) {
+      const selected = result.rows.find(row => row.id === id);
+      setClassAction({ id, action, code: selected?.values[0] || id });
+      return;
+    }
     if (!confirm("Bạn có chắc chắn muốn thực hiện thao tác này?")) return;
     await run(async () => {
       await api(
@@ -1358,6 +1366,19 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
       DE(null);
       reload();
     });
+  }
+
+  async function confirmClassAction() {
+    if (classActionBusy) return;
+    setClassActionBusy(true);
+    await run(async () => {
+      await api(`classes/${classAction.id}/`, { _action: classAction.action }, "PATCH");
+      notify(classAction.action === "archive" ? "Lưu trữ lớp học thành công." : "Khôi phục lớp học thành công.");
+      DE(null);
+      reload();
+    });
+    setClassAction(null);
+    setClassActionBusy(false);
   }
 
   async function show(id) {
@@ -1413,6 +1434,9 @@ if (kind === "grades" && detail?.gradePage) {
   const rows = result.rows;
   return (
     <>
+      {classAction && <Confirmation title="Xác nhận thao tác"
+        message={`${classAction.action === "archive" ? "Lưu trữ" : "Khôi phục"} lớp học “${classAction.code}”?`}
+        confirm={confirmClassAction} cancel={() => !classActionBusy && setClassAction(null)} busy={classActionBusy} />}
       {gradeMode ? (
         <div className="grade-management-toolbar">
           <div className="grade-management-search">
@@ -1590,7 +1614,7 @@ if (kind === "grades" && detail?.gradePage) {
                     </td>
                   ))}
                   {!accountMode && <td>
-                    <ActionMenu>
+                    {branchClasses && archived ? <button onClick={() => act(r.id, "restore")}>Khôi phục</button> : <ActionMenu>
                       <button onClick={() => show(r.id)}>
                         {kind === "grades" ? "◎ Xem chi tiết" : "◎ Chi tiết"}
                       </button>
@@ -1665,7 +1689,7 @@ if (kind === "grades" && detail?.gradePage) {
                             Xét duyệt
                           </button>
                         )}
-                    </ActionMenu>
+                    </ActionMenu>}
                   </td>}
                 </tr>
               ))}
