@@ -1378,7 +1378,7 @@ if (kind === "grades" && detail?.gradePage) {
             {["grades", "allocations"].includes(kind) && result.can_write && <button onClick={() => open({type:"bulk",kind})}>⇧ Nhập hàng loạt</button>}
             <button onClick={exportRows}>⇩ Xuất CSV</button>
             {["courses", "shifts", "classes", "schedules"].includes(kind) && <button className={archived ? "primary" : ""} onClick={() => { A(!archived); P(1); }}>▱ {archived ? "Đang lưu trữ" : "Lưu trữ"}</button>}
-            {result.can_write && <button className="primary" onClick={() => open({type:"edit",kind})}>＋ Thêm mới</button>}
+            {result.can_write && result.can_create !== false && <button className="primary" onClick={() => open({type:"edit",kind})}>＋ Thêm mới</button>}
           </div>
         </div>
       )}

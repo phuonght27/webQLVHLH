@@ -153,8 +153,9 @@ class WorkflowTests(TestCase):
             self.login(u)
             for k in kinds:
                 with self.subTest(kind=k):
+                    expected = 403 if u.role == "QLCN" and k in ["classes", "schedules"] else 200
                     self.assertEqual(
-                        self.client.get("/api/" + k + "/?form=1").status_code, 200
+                        self.client.get("/api/" + k + "/?form=1").status_code, expected
                     )
 
     def test_all_lists(self):

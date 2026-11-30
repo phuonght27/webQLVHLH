@@ -242,6 +242,8 @@ def form_for(kind, user, payload=None, instance=None):
             fields = [x for x in fields if x not in ["role", "email"]]
     if kind == "classes" and instance:
         fields.remove("course")
+        if user.role == "QLCN":
+            fields = ["manager"]
     if kind == "courses" and instance:
         fields = [x for x in fields if x not in ["name", "symbol"]]
     if kind == "schedules" and instance:
@@ -424,6 +426,10 @@ def records(r, kind, pk=None):
     if r.user.role == "QLCN" and kind in ["assignments", "allocations", "comments", "exceptions"] and r.method != "GET":
         return denied()
     model = MODELS[kind]
+    restrict_creation = r.user.role == "QLCN" and kind in ["classes", "schedules"]
+    can_create = can_write(kind, r.user) and not restrict_creation
+    if r.method == "POST" and restrict_creation:
+        return denied()
     qs = scoped(model, r.user)
     if r.user.role == "GV":
         if kind == "allocations":
@@ -436,9 +442,13 @@ def records(r, kind, pk=None):
     obj = qs.filter(pk=pk).first() if pk else None
     if pk and not obj:
         raise Http404
+    if r.method == "PATCH" and not obj and restrict_creation:
+        return denied()
     if r.method == "GET":
         if r.GET.get("form"):
             if not can_write(kind, r.user):
+                return denied()
+            if not obj and not can_create:
                 return denied()
             return JsonResponse(
                 {"fields": schema(form_for(kind, r.user, instance=obj))}
@@ -624,6 +634,7 @@ def records(r, kind, pk=None):
                 "filters": filter_options,
                 "status_options": status_options,
                 "can_write": can_write(kind, r.user),
+                "can_create": can_create,
                 **({"bulk_roles": account_import_roles(r.user)} if kind == "accounts" else {}),
                 "role": r.user.role,
             }
@@ -707,6 +718,9 @@ def records(r, kind, pk=None):
             audit(r.user, action, obj)
             return JsonResponse({"ok": True})
         before = row(kind, obj) if obj else None
+        if r.user.role == "QLCN" and kind == "classes" and obj:
+            if set(payload) - {"manager"}:
+                return denied()
         f = form_for(kind, r.user, payload, obj)
         f.is_valid()
         if kind == "accounts" and not obj:
