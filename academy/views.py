@@ -54,7 +54,7 @@ def account_matches_search(account, query):
     if keyword in account.username.casefold() or keyword in account.email.casefold():
         return True
     name = search_name(query)
-    if name and name in search_name(account.full_name):
+    if name and f" {name} " in f" {search_name(account.full_name)} ":
         return True
     phone = "".join(query.split()).replace("-", "").replace(".", "")
     if phone.startswith("+84"):
