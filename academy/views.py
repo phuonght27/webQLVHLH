@@ -50,7 +50,17 @@ def search_name(value):
 
 
 def account_matches_search(account, query):
-    keyword = query.casefold()
+    keyword = unicodedata.normalize("NFC", query.strip().casefold())
+    if keyword.isalpha():
+        # Account names use Vietnamese order, with the given name last.
+        name_parts = account.full_name.split()
+        if not name_parts:
+            return False
+        given_name = unicodedata.normalize("NFC", name_parts[-1].casefold())
+        if keyword.isascii():
+            return keyword == search_name(given_name)
+        return keyword == given_name
+
     if keyword in account.username.casefold() or keyword in account.email.casefold():
         return True
     name = search_name(query)
