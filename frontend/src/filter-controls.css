@@ -15,7 +15,7 @@
   padding: 18px 20px; margin: 0 0 20px; background: #fff;
   border: 1px solid #e1e7f2; border-radius: 7px;
 }
-.filter-panel.filter-panel label {
+.filter-panel.filter-panel > label {
   display: flex; flex-direction: column; gap: 8px; margin: 0;
   min-width: 170px; max-width: 260px; color: #314568; font-size: 12px; font-weight: 600;
 }
@@ -25,5 +25,5 @@
   .filter-search-tools { width: 100%; flex-wrap: wrap; }
   .filter-search-tools .searchform { flex: 1 1 240px; }
   .filter-panel.filter-panel { padding: 16px; gap: 14px; }
-  .filter-panel.filter-panel label { min-width: 0; max-width: none; flex: 1 1 180px; }
+  .filter-panel.filter-panel > label { min-width: 0; max-width: none; flex: 1 1 180px; }
 }

@@ -1334,8 +1334,7 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     [detail, DE] = useState(null),
     [status, SS] = useState(""),
     [filters, FL] = useState({}),
-    [gradeFilterOpen, setGradeFilterOpen] = useState(false),
-    [branchFilterOpen, setBranchFilterOpen] = useState(false);
+    [filterOpen, setFilterOpen] = useState(false);
   useEffect(() => {
     D(null);
     run(async () =>
@@ -1397,7 +1396,8 @@ if (kind === "grades" && detail?.gradePage) {
 
   const accountMode = kind === "accounts";
   const gradeMode = kind === "grades";
-  const branchFilterMode = user.role === "QLCN" && ["classes", "schedules"].includes(kind);
+  const filterPanelId = accountMode ? "account-filter-panel" : gradeMode ? "grade-filter-panel" : "records-filter-panel";
+  const filterButton = <FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls={filterPanelId} activeCount={Object.values(filters).filter(Boolean).length + (status ? 1 : 0)} />;
   const searchForm = <form className="searchform" onSubmit={e => { e.preventDefault(); SQ(q); P(1); }}><input value={q} onChange={e => Q(e.target.value)} placeholder="⌕  Nhập mã, tên hoặc nội dung cần tìm…" /><button className="primary">Tìm</button></form>;
   const accountColumns = result.columns || [];
   const accountCell = (r, label) => {
@@ -1415,7 +1415,7 @@ if (kind === "grades" && detail?.gradePage) {
       {gradeMode ? (
         <div className="grade-management-toolbar">
           <div className="grade-management-search">
-            <button type="button" onClick={() => setGradeFilterOpen(v => !v)} aria-expanded={gradeFilterOpen} aria-controls="grade-filter-panel">☷ &nbsp; Lọc</button>
+            {filterButton}
             <form onSubmit={e => { e.preventDefault(); SQ(q); P(1); }}>
               <input value={q} onChange={e => Q(e.target.value)} placeholder="⌕  Nhập từ khóa tìm kiếm (Họ tên, Mã học viên, ...)" />
               <button className="primary" type="submit">Tìm kiếm</button>
@@ -1426,7 +1426,7 @@ if (kind === "grades" && detail?.gradePage) {
       ) : accountMode ? (
         <div className="account-management-toolbar">
           <div className="account-management-search">
-            <button type="button" onClick={() => document.getElementById("account-filter-panel")?.classList.toggle("is-open")}>☷ &nbsp; Lọc</button>
+            {filterButton}
             <form onSubmit={e => { e.preventDefault(); SQ(q); P(1); }}>
               <input value={q} onChange={e => Q(e.target.value)} placeholder="⌕  Nhập từ khóa tìm kiếm (Họ tên, Mã người dùng, Địa chỉ, SĐT, Email)" />
               <button className="primary" type="submit">Tìm kiếm</button>
@@ -1440,7 +1440,7 @@ if (kind === "grades" && detail?.gradePage) {
         </div>
       ) : (
         <div className="toolbar">
-          {branchFilterMode ? <div className="filter-search-tools"><FilterButton open={branchFilterOpen} onToggle={() => setBranchFilterOpen(v => !v)} controls="branch-class-filter-panel" activeCount={Object.values(filters).filter(Boolean).length + (status ? 1 : 0)} />{searchForm}</div> : searchForm}
+          <div className="filter-search-tools">{filterButton}{searchForm}</div>
           <div className="actions">
             {["grades", "allocations"].includes(kind) && result.can_write && <button onClick={() => open({type:"bulk",kind})}>⇧ Nhập hàng loạt</button>}
             <button onClick={exportRows}>⇩ Xuất CSV</button>
@@ -1449,7 +1449,7 @@ if (kind === "grades" && detail?.gradePage) {
           </div>
         </div>
       )}
-      {gradeMode && <div id="grade-filter-panel" className={`filters grade-management-filters grade-advanced-filters${gradeFilterOpen ? " is-open" : ""}`}>
+      {gradeMode && filterOpen && <div id={filterPanelId} role="region" aria-label="Bộ lọc" className="filters grade-advanced-filters filter-panel">
         {result.filters?.map(f => {
           const choices = f.name === "classroom" && filters.course
             ? f.choices.filter(c => c.course === filters.course)
@@ -1474,7 +1474,7 @@ if (kind === "grades" && detail?.gradePage) {
         })}
         <button type="button" className="danger" onClick={() => { FL({}); Q(""); SQ(""); P(1); }}>× Xóa bộ lọc</button>
       </div>}
-      {!gradeMode && (!branchFilterMode || branchFilterOpen) && <div id={branchFilterMode ? "branch-class-filter-panel" : accountMode ? "account-filter-panel" : undefined} role={branchFilterMode ? "region" : undefined} aria-label={branchFilterMode ? "Bộ lọc" : undefined} className={branchFilterMode ? "filters filter-panel" : accountMode ? "filters account-management-filters" : "filters"}>
+      {!gradeMode && filterOpen && <div id={filterPanelId} role="region" aria-label="Bộ lọc" className="filters filter-panel">
         {result.filters?.map((f) => {
           if (accountMode && f.name === "role" && f.choices.length === 1) {
             return (
@@ -1504,7 +1504,7 @@ if (kind === "grades" && detail?.gradePage) {
             </label>
           );
         })}
-        {(!branchFilterMode || result.status_options?.length > 0) && <label>
+        {result.status_options?.length > 0 && <label>
           Trạng thái
           <select
             value={status}

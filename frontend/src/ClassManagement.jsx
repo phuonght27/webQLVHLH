@@ -1,5 +1,6 @@
 import ActionMenu from "./ActionMenu";
 import CourseSelect from "./CourseSelect";
+import FilterButton from "./FilterButton";
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import "./class-management.css";
@@ -21,6 +22,7 @@ export default function ClassManagement({ kind, user, notify }) {
   const [rows, setRows] = useState(null), [options, setOptions] = useState(null), [error, setError] = useState("");
   const [query, setQuery] = useState(""), [search, setSearch] = useState(""), [archived, setArchived] = useState(false);
   const [pendingFilters, changeFilters] = useState({}), [filters, applyFilters] = useState({});
+  const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1), [detail, setDetail] = useState(null), [editor, edit] = useState(null), [action, setAction] = useState(null), [busy, setBusy] = useState(false), [history, showHistory] = useState(false);
   const request = useRef(0);
   const catalogue = ["courses", "shifts"].includes(kind), canWrite = !catalogue || user.role === "QLCN";
@@ -126,15 +128,15 @@ export default function ClassManagement({ kind, user, notify }) {
       </div>
     </> : <>
       <h2>{titles[kind]}</h2>
-      <div className="cm-toolbar"><form onSubmit={e => { e.preventDefault(); setSearch(query.trim()); }}><input aria-label="Từ khóa tìm kiếm" value={query} onChange={e => setQuery(e.target.value)} placeholder={catalogue ? "⌕  Nhập từ khóa tìm kiếm..." : "⌕  Nhập mã lớp, khóa học hoặc giáo viên..."} /><button className="primary">Tìm</button></form>
+      <div className="cm-toolbar"><div className="filter-search-tools">{!catalogue && <FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls="class-management-filter-panel" activeCount={Object.values(filters).filter(Boolean).length} />}<form onSubmit={e => { e.preventDefault(); setSearch(query.trim()); }}><input aria-label="Từ khóa tìm kiếm" value={query} onChange={e => setQuery(e.target.value)} placeholder={catalogue ? "⌕  Nhập từ khóa tìm kiếm..." : "⌕  Nhập mã lớp, khóa học hoặc giáo viên..."} /><button className="primary">Tìm</button></form></div>
         <div>{canWrite && !archived && <button className="primary" disabled={!options} onClick={() => openEditor(null)}>＋ Tạo {singular[kind]}</button>}<button className={archived ? "primary" : ""} onClick={() => { setRows(null); setArchived(!archived); }} aria-pressed={archived}>♧ {archived && kind === "courses" ? "Danh sách khóa học" : archived ? "Đang lưu trữ" : "Lưu trữ"}</button></div>
       </div>
-      {!catalogue && <div className="card cm-filters"><label>Khóa học<select aria-label="Lọc khóa học" value={pendingFilters.course || ""} onChange={e => chooseFilter("course", e.target.value)}><option value="">Tất cả khóa học</option>{options?.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      {!catalogue && filterOpen && <div id="class-management-filter-panel" role="region" aria-label="Bộ lọc" className="card cm-filters filter-panel"><label>Khóa học<select aria-label="Lọc khóa học" value={pendingFilters.course || ""} onChange={e => chooseFilter("course", e.target.value)}><option value="">Tất cả khóa học</option>{options?.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         {kind === "classes" ? <label>Trạng thái<select value={pendingFilters.status || ""} onChange={e => chooseFilter("status", e.target.value)}><option value="">Tất cả trạng thái</option>{["Chưa bắt đầu", "Đang hoạt động", "Đã kết thúc"].map(s => <option key={s}>{s}</option>)}</select></label> : <>
           <label>Phòng học<select value={pendingFilters.room || ""} onChange={e => chooseFilter("room", e.target.value)}><option value="">Tất cả phòng học</option>{options?.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
           <label>Ca học<select value={pendingFilters.shift || ""} onChange={e => chooseFilter("shift", e.target.value)}><option value="">Tất cả ca học</option>{options?.shifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         </>}
-        <button className="primary" onClick={() => applyFilters({ ...pendingFilters })}>▽ Lọc</button><button className="danger" onClick={() => { changeFilters({}); applyFilters({}); setSearch(""); setQuery(""); }}>× Xóa bộ lọc</button>
+        <button className="primary" onClick={() => applyFilters({ ...pendingFilters })}>Áp dụng</button><button className="danger" onClick={() => { changeFilters({}); applyFilters({}); setSearch(""); setQuery(""); }}>× Xóa bộ lọc</button>
       </div>}
       {catalogue && user.role === "QLLH" && <p className="cm-permission-note">Khóa học và ca học do Quản lý chi nhánh thiết lập. Bạn có thể xem và chọn khi tạo lớp/lịch học.</p>}
       <div className="card cm-list"><div className="tablewrap"><table className={kind === "schedules" ? "" : "compact-stt-table"}><thead><tr>{(kind === "courses" ? ["STT", "Tên khóa học", "Mô tả", "Thao tác"] : kind === "shifts" ? ["STT", "Tên ca học", "Giờ bắt đầu", "Giờ kết thúc", "Thao tác"] : kind === "classes" ? ["STT", "Mã lớp", "Tên khóa học", "Mã GV", "Tên GV phụ trách", "Mã QLLH", "Tên QLLH phụ trách", "Số học viên", "Trạng thái lớp", "Thao tác"] : ["Buổi", "Mã lớp", "Tên khóa học", "Ngày học", "Ca học", "Phòng học", "GV phụ trách", "QLLH phụ trách", "Thao tác"]).map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>

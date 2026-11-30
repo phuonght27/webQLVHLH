@@ -70,7 +70,7 @@ export default function SubmissionProgress({ refresh, notify }) {
     <div className="card progress-list">
       <div className="progress-list-header"><h3>Danh sách học viên ({filtered.length})</h3><div className="progress-list-tools">
         <label className="progress-search"><span className="progress-sr-only">Tìm học viên</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm kiếm theo mã học viên, họ tên…" /><Icon name="search" /></label>
-        <FilterButton open={filterOpen} onToggle={() => showFilters(v => !v)} controls="progress-status-filter" activeCount={status ? 1 : 0}>Bộ lọc</FilterButton>
+        <FilterButton open={filterOpen} onToggle={() => showFilters(v => !v)} controls="progress-status-filter" activeCount={status ? 1 : 0} />
       </div></div>
       {filterOpen && <div id="progress-status-filter" role="region" aria-label="Bộ lọc" className="progress-filter-panel filter-panel"><label>Trạng thái nộp bài<select aria-label="Lọc trạng thái nộp bài" value={status} onChange={e => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([raw, label]) => <option key={raw} value={raw}>{label}</option>)}</select></label><button type="button" className="danger" onClick={() => { setStatus(""); setQuery(""); }}>Xóa bộ lọc</button></div>}
       <div className="progress-table-wrap"><table className="progress-table"><thead><tr>{["STT", "Mã học viên", "Họ tên", "Trạng thái nộp bài", "Lý do nộp muộn", "Lý do thay đổi trạng thái", "Cập nhật ngoại lệ"].map(label => <th key={label}>{label}</th>)}</tr></thead>
