@@ -34,6 +34,7 @@ urlpatterns = [
     path("api/learning-data/", learning_data.learning_summary),
     path("api/grade-entry/options/", grade_entry.grade_entry_options),
     path("api/class-management/sessions/<int:pk>/visibility/", class_management.session_visibility),
+    path("api/class-management/sessions/<int:pk>/", class_management.delete_session),
     path("api/class-management/options/", class_management.options),
     path("api/class-management/<str:kind>/", class_management.manage),
     path("api/class-management/<str:kind>/<int:pk>/", class_management.manage),

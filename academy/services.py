@@ -172,7 +172,7 @@ def sync_schedule(schedule, days):
     wanted = []
     date = schedule.classroom.start_date
     while date <= schedule.classroom.end_date:
-        if date.weekday() + 2 in days:
+        if date.weekday() + 2 in days and date.isoformat() not in schedule.excluded_dates:
             wanted.append(date)
         date += timedelta(days=1)
     for date in wanted:

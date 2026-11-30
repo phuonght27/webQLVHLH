@@ -257,6 +257,8 @@ class Enrollment(Record):
 
 
 class Schedule(Record):
+    # Dates explicitly removed from this recurring schedule must not be regenerated.
+    excluded_dates = models.JSONField(default=list, blank=True, editable=False)
     classroom = models.ForeignKey(
         Classroom, verbose_name="Lớp học", on_delete=models.PROTECT
     )

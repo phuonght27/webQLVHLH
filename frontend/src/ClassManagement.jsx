@@ -63,7 +63,9 @@ export default function ClassManagement({ kind, user, notify }) {
         archive: "Lưu trữ khóa học thành công",
         restore: "Khôi phục khóa học thành công",
       };
-      const message = kind === "classes" && action.hardDelete
+      const message = kind === "schedules" && action.hardDelete
+        ? "Đã xóa buổi học thành công."
+        : kind === "classes" && action.hardDelete
         ? "Xóa vĩnh viễn lớp học thành công."
         : kind === "courses"
         ? courseMessages[action.action] || "Xóa khóa học thành công"
@@ -77,7 +79,11 @@ export default function ClassManagement({ kind, user, notify }) {
     if (!canWrite) return <span className="cm-muted">Chỉ xem</span>;
     return <ActionMenu>
       {kind === "classes" && <button onClick={async () => { try { setDetail(await api(endpoint("classes", row.id))); showHistory(false); } catch (e) { setError(e.message); } }}>◉ Xem chi tiết</button>}
-      {!archived && kind !== "shifts" && <button disabled={(kind === "classes" && row.status === "Đã kết thúc") || (kind === "schedules" && row.past)} title={row.past ? "Buổi đã diễn ra không được sửa" : ""} onClick={() => openEditor(row)}>✎ Chỉnh sửa</button>}
+      {!archived && kind !== "shifts" && <button disabled={kind === "classes" && row.status === "Đã kết thúc"} onClick={() => openEditor(row)}>{kind === "schedules" ? "✎ Chỉnh sửa lịch học" : "✎ Chỉnh sửa"}</button>}
+      {kind === "schedules" && user.role === "QLLH" && row.can_delete && <button className="danger" onClick={() => setAction({
+        id: row.id, hardDelete: true, endpoint: `class-management/sessions/${row.id}/`,
+        message: `Xóa vĩnh viễn Buổi ${row.number} · ${row.classroom} · ${displayDate(row.date)}? Chỉ buổi được chọn bị xóa. Thao tác này không thể khôi phục.`,
+      })}>Xóa buổi học</button>}
       {kind === "classes" && user.role === "QLLH" && row.can_hard_delete && <button className="danger" onClick={() => setAction({
         id: row.id, hardDelete: true,
         message: `Xóa vĩnh viễn lớp ${row.code}? Lớp chưa có lịch học hoặc dữ liệu học tập. Danh sách tham gia lớp sẽ bị xóa, tài khoản học viên được giữ nguyên. Thao tác này không thể khôi phục.`,
@@ -155,7 +161,6 @@ function ManagementEditor({ kind, spec, options, close, saved }) {
   function update(key, value) { setValues(p => ({ ...p, [key]: value })); setErrors(p => ({ ...p, [key]: "" })); }
   const chosenCourse = options.courses.find(c => equal(c.id, values.course));
   const chosenClass = options.classes?.find(c => equal(c.id, values.classroom));
-  const selectedShift = options.shifts.find(s => equal(s.id, values.shift));
   const activeMembers = new Set((members ? current.members.filter(m => !m.left).map(m => m.student_id) : []));
   const students = (options.students || []).filter(s => !activeMembers.has(s.id) && `${s.code} ${s.name}`.toLocaleLowerCase("vi").includes(studentQuery.toLocaleLowerCase("vi")));
   const required = (key, label, child) => <label className="cm-field"><span>{label} <em>*</em></span>{React.cloneElement(child, { "aria-label": label })}{errors[key] && <span className="cm-field-error">{errors[key]}</span>}</label>;
@@ -202,7 +207,6 @@ function ManagementEditor({ kind, spec, options, close, saved }) {
       {required("classroom", "Mã lớp", <select aria-label="Mã lớp" disabled={!!current} value={values.classroom || ""} onChange={e => update("classroom", e.target.value)}><option value="">Chọn lớp học</option>{options.classes.map(c => <option key={c.id} value={c.id}>{c.code} · {c.course_name}</option>)}</select>)}
       <div className="cm-form-grid">{readonly("Ngày bắt đầu", displayDate(chosenClass?.start_date))}{readonly("Ngày kết thúc", displayDate(chosenClass?.end_date))}</div>
       {required("shift", "Ca học", <select aria-label="Ca học" disabled={!!current} value={values.shift || ""} onChange={e => update("shift", e.target.value)}><option value="">Chọn ca học</option>{options.shifts.map(s => <option key={s.id} value={s.id}>{s.name} ({s.start} – {s.end})</option>)}</select>)}
-      {readonly("Giờ kết thúc", selectedShift?.end)}
       {required("room", "Phòng học", <select aria-label="Phòng học" value={values.room || ""} onChange={e => update("room", e.target.value)}><option value="">Chọn phòng học</option>{options.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>)}
       <h3>Ngày học trong tuần <em>*</em></h3><div className="cm-weekdays">{[2,3,4,5,6,7,8].map(day => <label className="checkrow" key={day}><input type="checkbox" checked={values.days.includes(day)} onChange={e => update("days", e.target.checked ? [...values.days, day] : values.days.filter(d => d !== day))} />{day === 8 ? "Chủ nhật" : `Thứ ${day}`}</label>)}</div>{errors.days && <span className="cm-field-error">{errors.days}</span>}
       <p className="cm-muted">Danh sách buổi học được sinh tự động trong thời gian lớp. Khi sửa lịch chỉ cập nhật các buổi chưa diễn ra.</p>

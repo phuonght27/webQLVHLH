@@ -73,6 +73,7 @@ def sync_manager_schedule(schedule, days):
         day += timedelta(days=1)
     if not wanted:
         raise ValidationError({"days": "Không có ngày học phù hợp trong thời gian của lớp."})
+    wanted = [day for day in wanted if day.isoformat() not in schedule.excluded_dates]
     for old in existing:
         if old.date not in wanted and not taught(old):
             if Allocation.objects.filter(session=old, deleted_at=None).exists():
@@ -135,6 +136,12 @@ def can_hard_delete_class(c):
         if relation.related_model.objects.filter(**{f"{relation.field.name}__classroom": c}).exists():
             return False
     return True
+
+
+def can_delete_session(session):
+    # Include archived/deleted learning records: their history still references the session.
+    return not any(getattr(session, relation.get_accessor_name()).exists()
+        for relation in Session._meta.related_objects)
 
 
 def class_json(c):
@@ -230,7 +237,8 @@ def manage(r, kind, pk=None):
             "start": s.shift.start.strftime("%H:%M"), "end": s.shift.end.strftime("%H:%M"),
             "room": s.room.name, "room_id": s.room_id, "teacher": s.classroom.teacher.full_name,
             "manager": s.classroom.manager.full_name, "cancelled": s.cancelled,
-            "past": taught(s), "archived": bool(s.archived_at or s.schedule.archived_at or s.classroom.archived_at)} for s in qs.order_by("date", "shift__start", "pk")]
+            "past": taught(s), "can_delete": can_delete_session(s),
+            "archived": bool(s.archived_at or s.schedule.archived_at or s.classroom.archived_at)} for s in qs.order_by("date", "shift__start", "pk")]
         return JsonResponse({"rows": rows})
     raise Http404
 
@@ -243,6 +251,37 @@ def lookup(model, value, field, **filters):
     if not obj:
         raise ValidationError({field: "Vui lòng chọn dữ liệu hợp lệ đang hoạt động."})
     return obj
+
+
+@api
+@require_http_methods(["DELETE"])
+def delete_session(r, pk):
+    blocked = guard(r)
+    if blocked is not None:
+        return blocked
+    if r.user.role != "QLLH":
+        return denied()
+    with transaction.atomic():
+        schedule_id = Session.objects.filter(pk=pk, classroom__manager=r.user,
+            classroom__deleted_at=None, schedule__deleted_at=None).values_list("schedule_id", flat=True).first()
+        if schedule_id is None:
+            raise Http404
+        schedule = Schedule.objects.select_for_update().get(pk=schedule_id)
+        session = Session.objects.select_for_update().select_related("classroom").filter(
+            pk=pk, classroom__manager=r.user, classroom__deleted_at=None,
+            schedule__deleted_at=None).first()
+        if not session:
+            raise Http404
+        if not can_delete_session(session):
+            raise ValidationError("Buổi học đã có dữ liệu liên quan, không thể xóa. Hãy dùng Ẩn nếu cần.")
+        session_id = session.pk
+        audit(r.user, "hard_delete_session", session, {"session_id": session_id,
+            "schedule_id": session.schedule_id, "classroom": session.classroom.code,
+            "number": session.number, "date": str(session.date)})
+        schedule.excluded_dates = sorted(set(schedule.excluded_dates + [session.date.isoformat()]))
+        schedule.save(update_fields=["excluded_dates"])
+        session.delete()
+    return JsonResponse({"ok": True, "id": session_id, "hard_deleted": True})
 
 
 @api
