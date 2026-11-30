@@ -43,10 +43,31 @@ class BranchClassPermissionTests(TestCase):
                     )
                 self.assertEqual(model.objects.count(), count)
 
-    def test_class_edit_form_contains_only_manager(self):
+    def test_class_edit_form_shows_full_details_but_only_manager_is_editable(self):
         response = self.client.get(f"/api/classes/{self.classroom.pk}/?form=1")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([f["name"] for f in response.json()["fields"]], ["manager"])
+        fields = {f["name"]: f for f in response.json()["fields"]}
+        self.assertEqual([name for name, field in fields.items() if not field.get("read_only")], ["manager"])
+        for name in ["code", "course", "teacher", "start_date", "end_date"]:
+            self.assertTrue(fields[name]["read_only"])
+        self.assertEqual(fields["teacher"]["value"], str(self.teacher))
+        self.assertEqual(fields["code"]["value"], self.classroom.code)
+        self.assertEqual(fields["course"]["value"], str(self.course))
+
+    def test_branch_manager_cannot_edit_schedule_but_can_still_read(self):
+        listing = self.client.get("/api/schedules/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertFalse(listing.json()["can_edit"])
+        self.assertEqual(self.client.get(f"/api/schedules/{self.schedule.pk}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/schedules/{self.schedule.pk}/?form=1").status_code, 403)
+        before = Schedule.objects.values().get(pk=self.schedule.pk)
+        response = self.client.patch(
+            f"/api/schedules/{self.schedule.pk}/",
+            json.dumps({"room": self.room.pk, "days": [2, 4]}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Schedule.objects.values().get(pk=self.schedule.pk), before)
 
     def test_can_change_manager_without_changing_other_class_data(self):
         before = Classroom.objects.values().get(pk=self.classroom.pk)

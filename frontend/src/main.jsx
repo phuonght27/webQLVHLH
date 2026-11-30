@@ -1564,13 +1564,13 @@ if (kind === "grades" && detail?.gradePage) {
                               ↗ Giao nhiều lớp
                             </button>
                           )}
-                          <button
+                          {result.can_edit !== false && <button
                             onClick={() =>
                               open({ type: "edit", kind, id: r.id })
                             }
                           >
                             ✎ Sửa
-                          </button>
+                          </button>}
                           {[
                             "courses",
                             "shifts",
@@ -1977,6 +1977,9 @@ function Editor({ spec, run, notify, done }) {
       ) : fields ? (
         <div className="formgrid">
           {fields.map((f) => {
+            if (f.read_only) {
+              return <label key={f.name}>{f.label}<input type="text" value={f.value ?? ""} readOnly disabled /></label>;
+            }
             const roles = spec.kind === "accounts" && f.name === "role"
               ? f.choices?.filter(({ value }) => value)
               : null;

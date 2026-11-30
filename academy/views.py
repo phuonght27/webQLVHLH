@@ -428,6 +428,7 @@ def records(r, kind, pk=None):
     model = MODELS[kind]
     restrict_creation = r.user.role == "QLCN" and kind in ["classes", "schedules"]
     can_create = can_write(kind, r.user) and not restrict_creation
+    can_edit = can_write(kind, r.user) and not (r.user.role == "QLCN" and kind == "schedules")
     if r.method == "POST" and restrict_creation:
         return denied()
     qs = scoped(model, r.user)
@@ -446,13 +447,27 @@ def records(r, kind, pk=None):
         return denied()
     if r.method == "GET":
         if r.GET.get("form"):
-            if not can_write(kind, r.user):
+            if not can_edit:
                 return denied()
             if not obj and not can_create:
                 return denied()
-            return JsonResponse(
-                {"fields": schema(form_for(kind, r.user, instance=obj))}
-            )
+            fields = schema(form_for(kind, r.user, instance=obj))
+            if r.user.role == "QLCN" and kind == "classes" and obj:
+                editable = {field["name"]: field for field in fields}
+                summary = row(kind, obj)
+                fields = [
+                    editable.get(name) or {
+                        "name": name,
+                        "label": str(model._meta.get_field(name).verbose_name),
+                        "type": "text", "value": value, "read_only": True,
+                    }
+                    for name, value in zip(FIELDS[kind], summary["values"])
+                ]
+                fields.extend({
+                    "name": f"summary_{index}", "label": label,
+                    "type": "text", "value": value, "read_only": True,
+                } for index, (label, value) in enumerate(summary["extra"].items()))
+            return JsonResponse({"fields": fields})
         if obj:
             result = row(kind, obj)
             if kind in ["assignments", "submissions"]:
@@ -635,6 +650,7 @@ def records(r, kind, pk=None):
                 "status_options": status_options,
                 "can_write": can_write(kind, r.user),
                 "can_create": can_create,
+                "can_edit": can_edit,
                 **({"bulk_roles": account_import_roles(r.user)} if kind == "accounts" else {}),
                 "role": r.user.role,
             }
@@ -718,6 +734,8 @@ def records(r, kind, pk=None):
             audit(r.user, action, obj)
             return JsonResponse({"ok": True})
         before = row(kind, obj) if obj else None
+        if r.user.role == "QLCN" and kind == "schedules" and obj:
+            return denied()
         if r.user.role == "QLCN" and kind == "classes" and obj:
             if set(payload) - {"manager"}:
                 return denied()
