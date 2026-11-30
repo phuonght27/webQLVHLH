@@ -126,12 +126,24 @@ def renumber_future_sessions(classroom):
         session.save(update_fields=["number"])
 
 
+def can_hard_delete_class(c):
+    # Roster links alone are removable, but any timetable or learning history is not.
+    for relation in Classroom._meta.related_objects:
+        if relation.related_model != Enrollment and getattr(c, relation.get_accessor_name()).exists():
+            return False
+    for relation in Enrollment._meta.related_objects:
+        if relation.related_model.objects.filter(**{f"{relation.field.name}__classroom": c}).exists():
+            return False
+    return True
+
+
 def class_json(c):
     return {"id": c.pk, "code": c.code, "course": c.course_id, "course_name": c.course.name,
         "teacher": c.teacher_id, "teacher_code": c.teacher.username, "teacher_name": c.teacher.full_name,
         "manager": c.manager_id, "manager_code": c.manager.username, "manager_name": c.manager.full_name,
         "start_date": str(c.start_date), "end_date": str(c.end_date), "status": c.status,
-        "archived": bool(c.archived_at), "student_count": Enrollment.objects.filter(classroom=c, deleted_at=None, left_at=None).count()}
+        "archived": bool(c.archived_at), "student_count": Enrollment.objects.filter(classroom=c, deleted_at=None, left_at=None).count(),
+        "can_hard_delete": can_hard_delete_class(c)}
 
 
 @api
@@ -303,7 +315,17 @@ def mutate(r, kind, pk=None):
             obj.left_at = timezone.now()
             obj.save(update_fields=["left_at"])
         elif r.method == "DELETE":
-            if kind == "schedules":
+            if kind == "classes":
+                # Lock roster rows as well, so new learning records cannot race deletion.
+                members = list(Enrollment.objects.select_for_update().filter(classroom=obj).values_list("pk", flat=True))
+                if not can_hard_delete_class(obj):
+                    raise ValidationError("Lớp đã có lịch học hoặc dữ liệu học tập, không thể xóa cứng. Hãy dùng Ẩn nếu cần.")
+                code = obj.code
+                audit(r.user, "hard_delete", obj, {"class_code": code, "enrollments_removed": len(members)})
+                Enrollment.objects.filter(pk__in=members).delete()
+                obj.delete()
+                return JsonResponse({"ok": True, "hard_deleted": True, "code": code})
+            elif kind == "schedules":
                 if Allocation.objects.filter(session__schedule=obj).exists():
                     raise ValidationError("Lịch đã gắn bài tập, hãy chọn Ẩn thay vì Xóa.")
                 for session in Session.objects.filter(schedule=obj).select_related("shift"):

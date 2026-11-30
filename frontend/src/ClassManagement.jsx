@@ -63,7 +63,9 @@ export default function ClassManagement({ kind, user, notify }) {
         archive: "Lưu trữ khóa học thành công",
         restore: "Khôi phục khóa học thành công",
       };
-      const message = kind === "courses"
+      const message = kind === "classes" && action.hardDelete
+        ? "Xóa vĩnh viễn lớp học thành công."
+        : kind === "courses"
         ? courseMessages[action.action] || "Xóa khóa học thành công"
         : "Đã cập nhật dữ liệu thành công.";
       setAction(null); notify(message); await load();
@@ -76,6 +78,10 @@ export default function ClassManagement({ kind, user, notify }) {
     return <ActionMenu>
       {kind === "classes" && <button onClick={async () => { try { setDetail(await api(endpoint("classes", row.id))); showHistory(false); } catch (e) { setError(e.message); } }}>◉ Xem chi tiết</button>}
       {!archived && kind !== "shifts" && <button disabled={(kind === "classes" && row.status === "Đã kết thúc") || (kind === "schedules" && row.past)} title={row.past ? "Buổi đã diễn ra không được sửa" : ""} onClick={() => openEditor(row)}>✎ Chỉnh sửa</button>}
+      {kind === "classes" && user.role === "QLLH" && row.can_hard_delete && <button className="danger" onClick={() => setAction({
+        id: row.id, hardDelete: true,
+        message: `Xóa vĩnh viễn lớp ${row.code}? Lớp chưa có lịch học hoặc dữ liệu học tập. Danh sách tham gia lớp sẽ bị xóa, tài khoản học viên được giữ nguyên. Thao tác này không thể khôi phục.`,
+      })}>Xóa</button>}
       {kind === "courses" ? (
         <>
           <button onClick={() => {
