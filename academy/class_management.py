@@ -139,9 +139,16 @@ def can_hard_delete_class(c):
 
 
 def can_delete_session(session):
+    if session_started(session):
+        return False
     # Include archived/deleted learning records: their history still references the session.
     return not any(getattr(session, relation.get_accessor_name()).exists()
         for relation in Session._meta.related_objects)
+
+
+def session_started(session):
+    now = timezone.localtime()
+    return session.date < now.date() or (session.date == now.date() and session.shift.start <= now.time())
 
 
 def class_json(c):
@@ -273,6 +280,8 @@ def delete_session(r, pk):
             schedule__deleted_at=None).first()
         if not session:
             raise Http404
+        if session_started(session):
+            raise ValidationError("Chỉ được xóa buổi học chưa đến giờ bắt đầu ở thời điểm hiện tại.")
         if not can_delete_session(session):
             raise ValidationError("Buổi học đã có dữ liệu liên quan, không thể xóa. Hãy dùng Ẩn nếu cần.")
         session_id = session.pk

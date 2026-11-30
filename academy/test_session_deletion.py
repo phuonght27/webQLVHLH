@@ -1,4 +1,6 @@
 import json
+from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -81,3 +83,31 @@ class SessionDeletionTests(TestCase):
     def test_unauthenticated_request_is_rejected(self):
         self.client.logout()
         self.assertEqual(self.delete(self.empty).status_code, 401)
+
+    def session_start(self):
+        return timezone.make_aware(datetime.combine(self.empty.date, self.empty.shift.start))
+
+    def test_empty_session_can_be_deleted_one_second_before_start(self):
+        with patch("django.utils.timezone.now", return_value=self.session_start() - timedelta(seconds=1)):
+            self.assertEqual(self.delete(self.empty).status_code, 200)
+        self.assertFalse(Session.objects.filter(pk=self.empty.pk).exists())
+
+    def test_empty_session_cannot_be_deleted_at_start_during_or_after_class(self):
+        for elapsed in [timedelta(), timedelta(hours=1), timedelta(hours=2), timedelta(days=1)]:
+            with self.subTest(elapsed=elapsed), patch("django.utils.timezone.now", return_value=self.session_start() + elapsed):
+                rows = self.client.get("/api/class-management/schedules/").json()["rows"]
+                self.assertFalse(next(row for row in rows if row["id"] == self.empty.pk)["can_delete"])
+                response = self.delete(self.empty)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("chưa đến giờ bắt đầu", response.json()["error"][0])
+            self.assertTrue(Session.objects.filter(pk=self.empty.pk).exists())
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.excluded_dates, [])
+
+    def test_start_time_is_checked_again_if_session_begins_after_listing(self):
+        with patch("django.utils.timezone.now", return_value=self.session_start() - timedelta(seconds=1)):
+            rows = self.client.get("/api/class-management/schedules/").json()["rows"]
+            self.assertTrue(next(row for row in rows if row["id"] == self.empty.pk)["can_delete"])
+        with patch("django.utils.timezone.now", return_value=self.session_start()):
+            self.assertEqual(self.delete(self.empty).status_code, 400)
+        self.assertTrue(Session.objects.filter(pk=self.empty.pk).exists())

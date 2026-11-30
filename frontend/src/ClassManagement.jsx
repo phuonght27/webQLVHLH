@@ -79,6 +79,12 @@ export default function ClassManagement({ kind, user, notify }) {
   function rowActions(row) {
     const id = kind === "schedules" ? row.schedule_id : row.id;
     if (!canWrite) return <span className="cm-muted">Chỉ xem</span>;
+    if (archived) return <button onClick={() => {
+      setError("");
+      setAction({ id: row.id,
+        endpoint: kind === "schedules" ? `class-management/sessions/${row.id}/visibility/` : undefined,
+        action: "restore", message: `Khôi phục ${singular[kind]} “${row.code || row.name || `Buổi ${row.number} · ${row.classroom}`}”?` });
+    }}>Khôi phục</button>;
     if (kind === "shifts") return <ActionMenu>
       <button onClick={() => {
         setError("");

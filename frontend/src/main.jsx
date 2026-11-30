@@ -635,6 +635,7 @@ function toggleMenu(title) {
             ) : (
               <Editor
                 spec={modal}
+                user={user}
                 run={run}
                 notify={notify}
                 done={() => {
@@ -1337,7 +1338,7 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     [filterOpen, setFilterOpen] = useState(false),
     [classAction, setClassAction] = useState(null),
     [classActionBusy, setClassActionBusy] = useState(false);
-  const branchClasses = user.role === "QLCN" && kind === "classes";
+  const branchClassManagement = user.role === "QLCN" && ["classes", "schedules"].includes(kind);
   useEffect(() => {
     let current = true;
     if (kind !== "accounts") D(null);
@@ -1350,7 +1351,7 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     return () => { current = false; };
   }, [kind, query, page, archived, refresh, status, JSON.stringify(filters)]);
   async function act(id, action) {
-    if (branchClasses && ["archive", "restore"].includes(action)) {
+    if (branchClassManagement) {
       const selected = result.rows.find(row => row.id === id);
       setClassAction({ id, action, code: selected?.values[0] || id });
       return;
@@ -1372,8 +1373,9 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     if (classActionBusy) return;
     setClassActionBusy(true);
     await run(async () => {
-      await api(`classes/${classAction.id}/`, { _action: classAction.action }, "PATCH");
-      notify(classAction.action === "archive" ? "Lưu trữ lớp học thành công." : "Khôi phục lớp học thành công.");
+      await api(`${kind}/${classAction.id}/`, classAction.action ? { _action: classAction.action } : null, classAction.action ? "PATCH" : "DELETE");
+      notify(kind === "classes" && classAction.action === "archive" ? "Lưu trữ lớp học thành công."
+        : kind === "classes" && classAction.action === "restore" ? "Khôi phục lớp học thành công." : "Đã cập nhật thành công.");
       DE(null);
       reload();
     });
@@ -1435,7 +1437,7 @@ if (kind === "grades" && detail?.gradePage) {
   return (
     <>
       {classAction && <Confirmation title="Xác nhận thao tác"
-        message={`${classAction.action === "archive" ? "Lưu trữ" : "Khôi phục"} lớp học “${classAction.code}”?`}
+        message={`${classAction.action === "archive" ? "Lưu trữ" : classAction.action === "restore" ? "Khôi phục" : "Xóa"} ${kind === "classes" ? "lớp học" : "lịch học"} “${classAction.code}”?`}
         confirm={confirmClassAction} cancel={() => !classActionBusy && setClassAction(null)} busy={classActionBusy} />}
       {gradeMode ? (
         <div className="grade-management-toolbar">
@@ -1614,7 +1616,7 @@ if (kind === "grades" && detail?.gradePage) {
                     </td>
                   ))}
                   {!accountMode && <td>
-                    {branchClasses && archived ? <button onClick={() => act(r.id, "restore")}>Khôi phục</button> : <ActionMenu>
+                    {archived ? (result.can_write ? <button onClick={() => act(r.id, "restore")}>Khôi phục</button> : <span className="muted">Chỉ xem</span>) : <ActionMenu>
                       <button onClick={() => show(r.id)}>
                         {kind === "grades" ? "◎ Xem chi tiết" : "◎ Chi tiết"}
                       </button>
@@ -1796,13 +1798,15 @@ if (kind === "grades" && detail?.gradePage) {
     </>
   );
 }
-function Editor({ spec, run, notify, done }) {
+function Editor({ spec, user, run, notify, done }) {
   const [fields, F] = useState(null),
     [busy, B] = useState(false),
     [error, E] = useState(""),
     [fieldErrors, setFieldErrors] = useState({}),
     [secret, SEC] = useState(null),
-    [pending, setPending] = useState(null);
+    [pending, setPending] = useState(null),
+    [savePayload, setSavePayload] = useState(null);
+  const branchClassForm = user?.role === "QLCN" && spec.type === "edit" && ["classes", "schedules"].includes(spec.kind);
   const addingAccount = spec.type === "edit" && spec.kind === "accounts" && !spec.id;
   const accountImport = spec.type === "bulk" && spec.kind === "accounts";
   useEffect(() => {
@@ -1869,6 +1873,11 @@ function Editor({ spec, run, notify, done }) {
         const rows = parseCSV(payload.csv);
         await api(`bulk/${spec.kind}/`, { rows });
       } else {
+        if (branchClassForm) {
+          setSavePayload(payload);
+          B(false);
+          return;
+        }
         if (!confirm("Xác nhận lưu thông tin?")) {
           B(false);
           return;
@@ -1899,6 +1908,21 @@ function Editor({ spec, run, notify, done }) {
     }
     B(false);
   }
+  async function confirmBranchClassSave() {
+    if (busy) return;
+    B(true);
+    E("");
+    try {
+      await api(`${spec.kind}/${spec.id ? spec.id + "/" : ""}`, savePayload, spec.id ? "PATCH" : "POST");
+      notify("Đã lưu dữ liệu thành công.");
+      done();
+    } catch (e) {
+      E(e.message);
+    } finally {
+      setSavePayload(null);
+      B(false);
+    }
+  }
   if (secret)
     return (
       <>
@@ -1927,7 +1951,7 @@ function Editor({ spec, run, notify, done }) {
       </>
     );
   return (
-    <form onSubmit={submit} noValidate={addingAccount}>
+    <><form onSubmit={submit} noValidate={addingAccount}>
       <h2>
         {accountImport
           ? pending ? "Xác nhận tạo tài khoản" : "Tạo tài khoản hàng loạt"
@@ -2134,6 +2158,9 @@ function Editor({ spec, run, notify, done }) {
         </button>
       </div>
     </form>
+    {savePayload && <Confirmation title="Xác nhận lưu dữ liệu" message="Bạn có chắc chắn muốn lưu thay đổi thông tin lớp học?"
+      confirm={confirmBranchClassSave} cancel={() => !busy && setSavePayload(null)} busy={busy} />}
+    </>
   );
 }
 function parseCSV(text) {
