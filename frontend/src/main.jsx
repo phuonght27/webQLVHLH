@@ -1336,14 +1336,15 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     [filters, FL] = useState({}),
     [filterOpen, setFilterOpen] = useState(false);
   useEffect(() => {
+    let current = true;
     D(null);
-    run(async () =>
-      D(
-        await api(
-          `${kind}/?q=${encodeURIComponent(query)}&page=${page}&archived=${archived ? 1 : 0}&status=${encodeURIComponent(status)}&${new URLSearchParams(Object.fromEntries(Object.entries(filters).map(([k, v]) => ["filter_" + k, v])))}`,
-        ),
-      ),
-    );
+    run(async () => {
+      const response = await api(
+        `${kind}/?q=${encodeURIComponent(query)}&page=${page}&archived=${archived ? 1 : 0}&status=${encodeURIComponent(status)}&${new URLSearchParams(Object.fromEntries(Object.entries(filters).map(([k, v]) => ["filter_" + k, v])))}`,
+      );
+      if (current) D(response);
+    });
+    return () => { current = false; };
   }, [kind, query, page, archived, refresh, status, JSON.stringify(filters)]);
   async function act(id, action) {
     if (!confirm("Bạn có chắc chắn muốn thực hiện thao tác này?")) return;
@@ -1428,7 +1429,7 @@ if (kind === "grades" && detail?.gradePage) {
           <div className="account-management-search">
             {filterButton}
             <form onSubmit={e => { e.preventDefault(); SQ(q); P(1); }}>
-              <input value={q} onChange={e => Q(e.target.value)} placeholder="⌕  Nhập từ khóa tìm kiếm (Họ tên, Mã người dùng, Địa chỉ, SĐT, Email)" />
+              <input aria-label="Tìm tài khoản" value={q} onChange={e => Q(e.target.value)} placeholder="Nhập họ tên, mã tài khoản, email hoặc số điện thoại…" />
               <button className="primary" type="submit">Tìm kiếm</button>
             </form>
           </div>
@@ -1491,6 +1492,7 @@ if (kind === "grades" && detail?.gradePage) {
                   value={filters[f.name] || ""}
                   onChange={(e) => {
                     FL({ ...filters, [f.name]: e.target.value });
+                    if (accountMode) SQ(q);
                     P(1);
                   }}
                 >
@@ -1510,6 +1512,7 @@ if (kind === "grades" && detail?.gradePage) {
             value={status}
             onChange={(e) => {
               SS(e.target.value);
+              if (accountMode) SQ(q);
               P(1);
             }}
           >

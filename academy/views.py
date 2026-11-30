@@ -594,12 +594,14 @@ def records(r, kind, pk=None):
             if selected_role in dict(Account.ROLE):
                 qs = qs.filter(role=selected_role)
         search = r.GET.get("q", "").strip()[:200]
-        # Search visible display columns including foreign key labels.
+        # Search account identifiers, not unrelated addresses or role labels.
+        # Keep the existing display-column search for other resources.
         objects = [
             o
             for o in qs.order_by("-pk")
             if not search
-            or search.casefold() in " ".join(row(kind, o)["values"]).casefold()
+            or search.casefold() in (" ".join((o.full_name, o.username, o.email, o.phone)) if kind == "accounts"
+                else " ".join(row(kind, o)["values"])).casefold()
         ]
         selected_status = r.GET.get("status", "")
         status_options = {
