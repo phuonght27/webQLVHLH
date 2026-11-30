@@ -1,3 +1,4 @@
+import logging
 import unicodedata
 import csv, io, json, secrets, hashlib, zipfile
 from datetime import timedelta, datetime, date, time
@@ -17,6 +18,7 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from .account_import import account_import_roles, read_account_workbook
+from .gmail_backend import GmailAPIError
 from .models import *
 from .services import *
 
@@ -207,17 +209,25 @@ def auth(r, action):
             code = f"{secrets.randbelow(1000000):06d}"
             with transaction.atomic():
                 OTP.objects.filter(user=u, used=False).update(used=True)
-                OTP.objects.create(
+                otp = OTP.objects.create(
                     user=u,
                     digest=make_password(code),
                     expires=timezone.now() + timedelta(minutes=5),
                 )
-            send_mail(
-                "The Toeic Lab – Mã khôi phục mật khẩu",
-                f"Mã OTP của bạn: {code}. Có hiệu lực 5 phút.",
-                None,
-                [u.email],
-            )
+            try:
+                send_mail(
+                    "The Toeic Lab – Mã khôi phục mật khẩu",
+                    f"Mã OTP của bạn: {code}. Có hiệu lực 5 phút.",
+                    None,
+                    [u.email],
+                )
+            except (GmailAPIError, OSError) as exc:
+                OTP.objects.filter(pk=otp.pk).update(used=True)
+                # Keep the same public response for all email addresses.
+                logging.getLogger(__name__).warning(
+                    "Password reset email delivery failed: %s",
+                    str(exc) if isinstance(exc, GmailAPIError) else type(exc).__name__,
+                )
         return JsonResponse(
             {"ok": True, "message": "Nếu email hợp lệ, mã xác thực đã được gửi."}
         )
