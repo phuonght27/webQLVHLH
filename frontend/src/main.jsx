@@ -652,11 +652,18 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
   const [mode, SM] = useState("login"),
     [busy, B] = useState(false),
     [show, SH] = useState(false),
-    [email, SE] = useState("");
+    [email, SE] = useState(""),
+    [confirmationError, setConfirmationError] = useState(""),
+    [showConfirmation, setShowConfirmation] = useState(false);
   async function submit(e) {
     e.preventDefault();
+    const { confirm_password, ...d } = Object.fromEntries(new FormData(e.currentTarget));
+    setConfirmationError("");
+    if (mode === "reset" && d.password !== confirm_password) {
+      setConfirmationError("Xác nhận mật khẩu mới không khớp.");
+      return;
+    }
     B(true);
-    let d = Object.fromEntries(new FormData(e.target));
     if (mode === "login") d.remember = !!d.remember;
     await run(async () => {
       if (user) {
@@ -669,6 +676,7 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
       } else if (mode === "forgot") {
         await api("auth/forgot/", d);
         SE(d.email);
+        setShowConfirmation(false);
         SM("reset");
         notify("Nếu email hợp lệ, mã xác thực đã được gửi.");
       } else {
@@ -753,6 +761,7 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
             <div className="password">
               <input
                 name="password"
+                onChange={() => setConfirmationError("")}
                 type={show ? "text" : "password"}
                 required
                 autoComplete={
@@ -769,6 +778,34 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
                 ◉
               </button>
             </div>
+          </label>
+        )}
+        {mode === "reset" && (
+          <label>
+            Xác nhận mật khẩu mới
+            <div className="password">
+              <input
+                name="confirm_password"
+                type={showConfirmation ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                aria-invalid={Boolean(confirmationError)}
+                aria-describedby={confirmationError ? "reset-confirmation-error" : undefined}
+                onChange={() => setConfirmationError("")}
+              />
+              <button
+                type="button"
+                aria-label={showConfirmation ? "Ẩn xác nhận mật khẩu mới" : "Hiện xác nhận mật khẩu mới"}
+                onClick={() => setShowConfirmation((value) => !value)}
+              >
+                ◉
+              </button>
+            </div>
+            {confirmationError && (
+              <small id="reset-confirmation-error" role="alert" className="field-error">
+                {confirmationError}
+              </small>
+            )}
           </label>
         )}
         {mode === "login" && !user && (
@@ -810,7 +847,7 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
           <button
             className="full link"
             type="button"
-            onClick={() => SM("login")}
+            onClick={() => { setConfirmationError(""); SM("login"); }}
           >
             Quay lại đăng nhập
           </button>
