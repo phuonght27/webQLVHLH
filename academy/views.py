@@ -1,3 +1,4 @@
+import unicodedata
 import csv, io, json, secrets, hashlib, zipfile
 from datetime import timedelta, datetime, date, time
 from decimal import Decimal
@@ -41,6 +42,26 @@ def api(fn):
             )
 
     return wrapped
+
+
+def search_name(value):
+    normalized = unicodedata.normalize("NFD", value.casefold().replace("đ", "d"))
+    return " ".join("".join(char for char in normalized if not unicodedata.combining(char)).split())
+
+
+def account_matches_search(account, query):
+    keyword = query.casefold()
+    if keyword in account.username.casefold() or keyword in account.email.casefold():
+        return True
+    name = search_name(query)
+    if name and name in search_name(account.full_name):
+        return True
+    phone = "".join(query.split()).replace("-", "").replace(".", "")
+    if phone.startswith("+84"):
+        phone = "0" + phone[3:]
+    elif phone.startswith("84") and len(phone) == 11:
+        phone = "0" + phone[2:]
+    return bool(phone and phone.isascii() and phone.isdigit() and phone in account.phone)
 
 
 def data(r):
@@ -594,16 +615,19 @@ def records(r, kind, pk=None):
             if selected_role in dict(Account.ROLE):
                 qs = qs.filter(role=selected_role)
         search = r.GET.get("q", "").strip()[:200]
-        # Search account identifiers, not unrelated addresses or role labels.
-        # Keep the existing display-column search for other resources.
-        objects = [
-            o
-            for o in qs.order_by("-pk")
-            if not search
-            or search.casefold() in (" ".join((o.full_name, o.username, o.email, o.phone)) if kind == "accounts"
-                else " ".join(row(kind, o)["values"])).casefold()
-        ]
         selected_status = r.GET.get("status", "")
+        if kind == "accounts" and selected_status in ("Active", "Inactive"):
+            qs = qs.filter(is_active=selected_status == "Active")
+        objects = list(qs.order_by("-pk"))
+        if search:
+            if kind == "accounts":
+                objects = [account for account in objects if account_matches_search(account, search)]
+            else:
+                keyword = search.casefold()
+                objects = [
+                    obj for obj in objects
+                    if keyword in " ".join(row(kind, obj)["values"]).casefold()
+                ]
         status_options = {
             "accounts": ["Active", "Inactive"],
             "classes": ["Chưa bắt đầu", "Đang hoạt động", "Đã kết thúc"],
@@ -617,7 +641,7 @@ def records(r, kind, pk=None):
             ],
             "retakes": ["Chờ duyệt", "Đồng ý", "Từ chối"],
         }.get(kind, [])
-        if selected_status:
+        if selected_status and kind != "accounts":
             objects = [
                 o
                 for o in objects
