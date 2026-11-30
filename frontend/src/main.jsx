@@ -944,6 +944,12 @@ function FirstPasswordChange({ run, error, toast, onLogin, notify }) {
 }
 function Password({ run, done }) {
   const [error, setError] = useState("");
+  const [visible, setVisible] = useState({});
+  const passwordFields = [
+    ["old_password", "Mật khẩu hiện tại"],
+    ["password", "Mật khẩu mới"],
+    ["confirm_password", "Xác nhận mật khẩu mới"],
+  ];
   return (
     <form
       onSubmit={(e) => {
@@ -961,20 +967,30 @@ function Password({ run, done }) {
       }}
     >
       <h2>Đổi mật khẩu</h2>
-      <label>
-        Mật khẩu hiện tại
-        <input name="old_password" type="password" autoComplete="current-password" required />
-      </label>
-      <label>
-        Mật khẩu mới
-        <input name="password" type="password" autoComplete="new-password" minLength={10} required />
-      </label>
-      <label>
-        Xác nhận mật khẩu mới
-        <input name="confirm_password" type="password" autoComplete="new-password" required
-          aria-invalid={Boolean(error)} aria-describedby={error ? "password-confirmation-error" : undefined}
-          onChange={() => setError("")} />
-      </label>
+      {passwordFields.map(([name, label]) => (
+        <label key={name}>
+          {label}
+          <div className="password">
+            <input
+              name={name}
+              type={visible[name] ? "text" : "password"}
+              autoComplete={name === "old_password" ? "current-password" : "new-password"}
+              minLength={name === "password" ? 10 : undefined}
+              required
+              aria-invalid={name === "confirm_password" && error ? true : undefined}
+              aria-describedby={name === "confirm_password" && error ? "password-confirmation-error" : undefined}
+              onChange={name !== "old_password" ? () => setError("") : undefined}
+            />
+            <button
+              type="button"
+              aria-label={`${visible[name] ? "Ẩn" : "Hiện"} ${label.toLowerCase()}`}
+              onClick={() => setVisible((current) => ({ ...current, [name]: !current[name] }))}
+            >
+              ◉
+            </button>
+          </div>
+        </label>
+      ))}
       {error && <div id="password-confirmation-error" role="alert" className="alert">{error}</div>}
       <p className="muted">
         Sau khi đổi mật khẩu, hệ thống sẽ đăng xuất các phiên hiện tại.
