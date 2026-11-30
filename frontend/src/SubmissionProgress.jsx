@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import "./submission-progress.css";
 import SubmissionUpdateForm from "./SubmissionUpdateForm";
+import FilterButton from "./FilterButton";
 
 const statusLabels = { "Đã nộp": "Đúng hạn", "Nộp muộn": "Nộp muộn", "Quá hạn": "Thiếu bài", "Không hợp lệ": "Không hợp lệ", "Chưa nộp": "Chưa nộp" };
 const statusTones = { "Đã nộp": "green", "Nộp muộn": "orange", "Quá hạn": "red", "Không hợp lệ": "purple", "Chưa nộp": "blue" };
@@ -69,9 +70,9 @@ export default function SubmissionProgress({ refresh, notify }) {
     <div className="card progress-list">
       <div className="progress-list-header"><h3>Danh sách học viên ({filtered.length})</h3><div className="progress-list-tools">
         <label className="progress-search"><span className="progress-sr-only">Tìm học viên</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm kiếm theo mã học viên, họ tên…" /><Icon name="search" /></label>
-        <button className={filterOpen || status ? "progress-filter active" : "progress-filter"} onClick={() => showFilters(!filterOpen)} aria-expanded={filterOpen} aria-controls="progress-status-filter"><Icon name="filter" />Bộ lọc{status ? " (1)" : ""}</button>
+        <FilterButton open={filterOpen} onToggle={() => showFilters(v => !v)} controls="progress-status-filter" activeCount={status ? 1 : 0}>Bộ lọc</FilterButton>
       </div></div>
-      {filterOpen && <div id="progress-status-filter" className="progress-filter-panel"><label>Trạng thái nộp bài<select aria-label="Lọc trạng thái nộp bài" value={status} onChange={e => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([raw, label]) => <option key={raw} value={raw}>{label}</option>)}</select></label><button onClick={() => { setStatus(""); setQuery(""); }}>Xóa bộ lọc</button></div>}
+      {filterOpen && <div id="progress-status-filter" role="region" aria-label="Bộ lọc" className="progress-filter-panel filter-panel"><label>Trạng thái nộp bài<select aria-label="Lọc trạng thái nộp bài" value={status} onChange={e => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([raw, label]) => <option key={raw} value={raw}>{label}</option>)}</select></label><button type="button" className="danger" onClick={() => { setStatus(""); setQuery(""); }}>Xóa bộ lọc</button></div>}
       <div className="progress-table-wrap"><table className="progress-table"><thead><tr>{["STT", "Mã học viên", "Họ tên", "Trạng thái nộp bài", "Lý do nộp muộn", "Lý do thay đổi trạng thái", "Cập nhật ngoại lệ"].map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{visible.map((row, index) => <tr key={`${row.allocation_id}-${row.student_id}`} className={exception?.allocation_id === row.allocation_id && exception?.student_id === row.student_id ? "progress-editing-row" : ""}>
           <td>{first + index + 1}</td><td><b>{row.student_code}</b></td><td>{row.student_name}</td>
