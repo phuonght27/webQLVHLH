@@ -1,0 +1,23 @@
+.cm-course-select { position: relative; width: 100%; min-width: 0; }
+.cm-course-select > input { width: 100%; padding-right: 42px; }
+.cm-course-select .cm-course-select-toggle {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: #43567c; padding: 0;
+}
+.cm-course-select .cm-course-select-toggle:hover { background: #edf2ff; }
+.cm-course-select .cm-course-select-toggle:focus-visible { outline: 2px solid #5269ed; outline-offset: -3px; }
+.cm-course-select-options {
+  position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 10;
+  max-height: 220px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 5px; background: white; border: 1px solid #dbe3f1; border-radius: 6px;
+  box-shadow: 0 8px 24px #20375c1a;
+}
+.cm-course-select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; color: #243b62; font-size: 13px; font-weight: 400;
+  cursor: pointer; border-radius: 4px; overflow-wrap: anywhere;
+}
+.cm-course-select-option.active, .cm-course-select-option:hover { background: #edf2ff; color: #3659d9; }
+.cm-course-select-option[aria-selected="true"] { font-weight: 600; }
+.cm-course-select-empty { padding: 12px; color: #8190a9; font-size: 12px; font-weight: 400; }

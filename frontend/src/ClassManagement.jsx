@@ -1,4 +1,5 @@
 import ActionMenu from "./ActionMenu";
+import CourseSelect from "./CourseSelect";
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import "./class-management.css";
@@ -143,7 +144,7 @@ function ManagementEditor({ kind, spec, options, close, saved }) {
   const members = spec.type === "members", current = spec.row;
   const [values, setValues] = useState(() => ({ ...(current || {}), manager: options.manager?.id, students: [], days: current?.days || [] }));
   const [errors, setErrors] = useState({}), [error, setError] = useState(""), [busy, setBusy] = useState(false), [confirming, confirmSave] = useState(false);
-  const [studentQuery, searchStudents] = useState(""), [courseQuery, searchCourses] = useState("");
+  const [studentQuery, searchStudents] = useState("");
   const title = members ? "Thêm học viên vào lớp" : `${current ? "Chỉnh sửa" : "Tạo"} ${singular[kind]}`;
   function update(key, value) { setValues(p => ({ ...p, [key]: value })); setErrors(p => ({ ...p, [key]: "" })); }
   const chosenCourse = options.courses.find(c => equal(c.id, values.course));
@@ -183,8 +184,8 @@ function ManagementEditor({ kind, spec, options, close, saved }) {
       {required("start", "Giờ bắt đầu", <input type="time" value={values.start || ""} onChange={e => update("start", e.target.value)} />)}
       {required("end", "Giờ kết thúc", <input type="time" value={values.end || ""} onChange={e => update("end", e.target.value)} />)}</div>
     </> : kind === "classes" ? <>
-      <div className="cm-form-grid"><div>{!current && <label>Tìm khóa học<input value={courseQuery} onChange={e => searchCourses(e.target.value)} placeholder="Nhập tên khóa học…" /></label>}
-        {required("course", "Tên khóa học", <select aria-label="Tên khóa học" disabled={!!current} value={values.course || ""} onChange={e => update("course", e.target.value)}><option value="">Chọn khóa học</option>{options.courses.filter(c => equal(c.id, values.course) || c.name.toLocaleLowerCase("vi").includes(courseQuery.toLocaleLowerCase("vi"))).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>)}</div>
+      <div className="cm-form-grid"><div>
+        {required("course", "Tên khóa học", current ? <select disabled value={values.course || ""}><option value="">Chọn khóa học</option>{options.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select> : <CourseSelect options={options.courses} value={values.course || ""} onChange={id => update("course", id)} error={errors.course} />)}</div>
         {readonly("Mã lớp", current?.code || chosenCourse?.next_code || "Hệ thống tự sinh khi lưu")}</div>
       {readonly("Quản lý lớp học phụ trách", `${options.manager.code} · ${options.manager.name}`)}
       <div className="cm-form-grid">{required("start_date", "Ngày bắt đầu", <input type="date" value={values.start_date || ""} onChange={e => update("start_date", e.target.value)} />)}{required("end_date", "Ngày kết thúc", <input type="date" value={values.end_date || ""} onChange={e => update("end_date", e.target.value)} />)}</div>
