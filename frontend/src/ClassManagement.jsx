@@ -79,7 +79,7 @@ export default function ClassManagement({ kind, user, notify }) {
   function rowActions(row) {
     const id = kind === "schedules" ? row.schedule_id : row.id;
     if (!canWrite) return <span className="cm-muted">Chỉ xem</span>;
-    if (kind === "shifts") return <ActionMenu forceMenu>
+    if (kind === "shifts") return <ActionMenu>
       <button onClick={() => {
         setError("");
         setAction({ id, action: archived ? "restore" : "archive",
