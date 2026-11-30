@@ -21,3 +21,7 @@ Mặc định Django filebased backend ghi thư OTP vào `var/mail/` — chỉ �
 5. Backup database và upload cùng bộ dữ liệu; kiểm thử restore, concurrent transactions/sinh mã, tải lớn, mail, log retention và chốt AC còn mâu thuẫn.
 
 Chưa cung cấp public URL, chưa publish hay triển khai website lên Internet. Các lệnh hiện tại chỉ khởi động development server. Cấu hình cloud draft đã publish trước đó không bị ghi đè bởi tác vụ phát triển website này; dùng script trong repository cho source mới.
+
+## Gmail API thay SMTP
+
+Khi cần gửi bằng HTTPS, dùng backend `academy.gmail_backend.GmailAPIEmailBackend`. Xem [hướng dẫn Google OAuth và Codespaces từng bước](GMAIL_API.md). Tích hợp này không yêu cầu sửa models, migration, CSDL hoặc cài thêm thư viện. Lệnh `manage.py check_gmail_api` kiểm tra cấu hình; thêm `--send-test` để gửi thư thử về chính Gmail gửi, không truy cập CSDL.
