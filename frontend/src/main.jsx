@@ -943,13 +943,19 @@ function FirstPasswordChange({ run, error, toast, onLogin, notify }) {
   );
 }
 function Password({ run, done }) {
+  const [error, setError] = useState("");
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const d = Object.fromEntries(new FormData(e.target));
+        const { confirm_password, ...payload } = Object.fromEntries(new FormData(e.currentTarget));
+        if (payload.password !== confirm_password) {
+          setError("Xác nhận mật khẩu mới không khớp.");
+          return;
+        }
+        setError("");
         run(async () => {
-          await api("auth/password/", d);
+          await api("auth/password/", payload);
           done();
         });
       }}
@@ -957,12 +963,19 @@ function Password({ run, done }) {
       <h2>Đổi mật khẩu</h2>
       <label>
         Mật khẩu hiện tại
-        <input name="old_password" type="password" required />
+        <input name="old_password" type="password" autoComplete="current-password" required />
       </label>
       <label>
         Mật khẩu mới
-        <input name="password" type="password" minLength={10} required />
+        <input name="password" type="password" autoComplete="new-password" minLength={10} required />
       </label>
+      <label>
+        Xác nhận mật khẩu mới
+        <input name="confirm_password" type="password" autoComplete="new-password" required
+          aria-invalid={Boolean(error)} aria-describedby={error ? "password-confirmation-error" : undefined}
+          onChange={() => setError("")} />
+      </label>
+      {error && <div id="password-confirmation-error" role="alert" className="alert">{error}</div>}
       <p className="muted">
         Sau khi đổi mật khẩu, hệ thống sẽ đăng xuất các phiên hiện tại.
       </p>
