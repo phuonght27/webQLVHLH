@@ -23,6 +23,7 @@ if os.environ.get("CODESPACES") == "true" and os.environ.get("CODESPACE_NAME"):
     preview_host = f"{os.environ['CODESPACE_NAME']}-8000.{preview_domain}"
     ALLOWED_HOSTS.append(preview_host)
     CSRF_TRUSTED_ORIGINS.append(f"https://{preview_host}")
+    CSRF_TRUSTED_ORIGINS.append("https://localhost:8000")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
