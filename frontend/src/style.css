@@ -2032,22 +2032,40 @@ button.logo-home {
   outline: 2px solid #96c5ff;
   outline-offset: 4px;
 }
-.home-banner-gallery {
+.home-banner {
   position: relative;
-  flex: 0 1 49%;
-  min-width: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #193f7d;
+  isolation: isolate;
+  min-height: clamp(280px, 34vw, 375px);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
 }
-.home-banner-photo {
+.home-banner.is-dragging { cursor: grabbing; }
+.home-banner-track {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  display: flex;
+  transition: transform 350ms ease;
+  pointer-events: none;
+}
+.home-banner-track img {
   width: 100%;
-  height: clamp(160px, 20vw, 250px);
-  background-image: url("./home-banner.webp");
-  background-repeat: no-repeat;
-  background-size: 300% auto;
-  transition: background-position 280ms ease;
+  height: 100%;
+  flex: 0 0 100%;
+  object-fit: cover;
+  object-position: 65% center;
 }
+.home-banner.is-dragging .home-banner-track { transition: none; }
+.home-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #0b1c3cf5 0%, #10264fd9 34%, #10264f30 75%);
+  pointer-events: none;
+}
+.home-banner-copy { max-width: 65%; }
 .home-banner-controls {
   position: absolute;
   bottom: 10px;
@@ -2077,11 +2095,12 @@ button.logo-home {
   background: #ffffff45;
 }
 @media (max-width: 700px) {
-  .hero:has(.home-banner-gallery) {
-    flex-direction: column;
-    align-items: stretch;
+  .hero.home-banner { padding-bottom: 64px; }
+  .home-banner-copy { max-width: 100%; }
+  .home-banner::before {
+    background: linear-gradient(90deg, #0b1c3cee, #10264f9c);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-banner-photo { transition: none; }
+  .home-banner-track { transition: none; }
 }
