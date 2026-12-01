@@ -545,36 +545,39 @@ dd {
   padding: 100px;
 }
 .hero {
-  background: linear-gradient(115deg, #e9f3ff, #dbeafe 70%, #bedaff);
-  border: 1px solid #d5e5fd;
-  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at 87% 20%, #2864be 0%, transparent 48%),
+    linear-gradient(120deg, #10264f 0%, #143b7b 65%, #17488f 100%);
+  border: 1px solid #244d89;
+  border-radius: 18px;
   min-height: 250px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 35px 40px;
+  gap: 24px;
+  padding: clamp(24px, 4vw, 44px);
   overflow: hidden;
   margin-bottom: 24px;
 }
 .hero h2 {
-  font-size: 32px;
-  color: #143f89;
-  margin: 16px 0;
+  font-size: clamp(26px, 3vw, 40px);
+  color: #fff;
+  margin: 12px 0;
 }
 .hero p {
-  line-height: 1.8;
-  color: #53729c;
-  font-size: 14px;
+  line-height: 1.65;
+  color: #e0edff;
+  font-size: 15px;
 }
 .eyebrow {
   font-size: 10px;
   letter-spacing: 2px;
-  color: #5278b5;
+  color: #b8d7ff;
 }
 .herobadge {
   display: inline-block;
-  background: #ffffff90;
-  color: #3c64b6;
+  background: #ffffff1c;
+  color: #edf5ff;
   padding: 8px 12px;
   border-radius: 20px;
   font-size: 11px;
@@ -583,21 +586,23 @@ dd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  transform: rotate(-6deg);
-  color: #164599;
-  margin-right: 25px;
+  flex-shrink: 0;
+  color: #fff;
+  border-left: 1px solid #ffffff50;
+  padding: 8px clamp(16px, 4vw, 54px);
 }
 .heroart strong {
-  font-size: 66px;
-  letter-spacing: -5px;
+  font-size: clamp(44px, 5vw, 72px);
+  letter-spacing: -0.07em;
   line-height: 1.1;
 }
 .heroart > span {
-  letter-spacing: 10px;
-  font-size: 18px;
+  letter-spacing: 0.45em;
+  font-size: 16px;
 }
 .heroart i {
-  font-size: 11px;
+  color: #d5e6ff;
+  font-size: 12px;
   margin-top: 12px;
 }
 .stats {
