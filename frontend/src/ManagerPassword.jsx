@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { api } from "./api";
 
-export default function ManagerPassword({ user, done, notify }) {
-  const [mode, setMode] = useState("password"), [visible, show] = useState({}), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+export default function ManagerPassword({ user, done, notify, initialMode = "password" }) {
+  const [mode, setMode] = useState(initialMode), [visible, show] = useState({}), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault(); setError("");
     const payload = Object.fromEntries(new FormData(e.target));
