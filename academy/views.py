@@ -270,6 +270,11 @@ def _invalidate_password_sessions(r, user):
     return JsonResponse({"ok": True})
 
 
+def validate_gmail_address(email):
+    if email.rpartition("@")[2].lower() != "gmail.com":
+        raise ValidationError("Email phải có đuôi @gmail.com.", code="gmail_required")
+
+
 def form_for(kind, user, payload=None, instance=None):
     model = MODELS[kind]
     fields = [
@@ -289,6 +294,8 @@ def form_for(kind, user, payload=None, instance=None):
         fields = [x for x in fields if x not in ["classroom", "shift"]]
     cls = forms.modelform_factory(model, fields=fields)
     f = cls(payload, instance=instance)
+    if kind == "accounts" and instance is None:
+        f.fields["email"].validators.append(validate_gmail_address)
     for name, field in f.fields.items():
         if isinstance(field, forms.ModelChoiceField):
             field.queryset = scoped(field.queryset.model, user)
