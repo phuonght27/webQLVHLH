@@ -630,7 +630,7 @@ function toggleMenu(title) {
               user.role === "QLLH" ? (
                 <ManagerPassword user={user} notify={notify} done={() => { U(null); M(null); }} />
               ) : (
-                <Password run={run} done={() => { U(null); M(null); }} />
+                <Password run={run} user={user} notify={notify} done={() => { U(null); M(null); }} />
               )
             ) : (
               <Editor
@@ -981,7 +981,8 @@ function FirstPasswordChange({ run, error, toast, onLogin, notify }) {
     </div>
   );
 }
-function Password({ run, done }) {
+function Password({ run, done, user, notify }) {
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState("");
   const [visible, setVisible] = useState({});
   const passwordFields = [
@@ -989,6 +990,9 @@ function Password({ run, done }) {
     ["password", "Mật khẩu mới"],
     ["confirm_password", "Xác nhận mật khẩu mới"],
   ];
+  if (recovering) {
+    return <ManagerPassword user={user} notify={notify} done={done} initialMode="forgot" />;
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -1006,6 +1010,9 @@ function Password({ run, done }) {
       }}
     >
       <h2>Đổi mật khẩu</h2>
+      <button className="link cm-forgot" type="button" onClick={() => setRecovering(true)}>
+        Quên mật khẩu?
+      </button>
       {passwordFields.map(([name, label]) => (
         <label key={name}>
           {label}
