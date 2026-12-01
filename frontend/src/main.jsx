@@ -1,7 +1,7 @@
 import SuperAdmin from "./SuperAdmin";
 import ActionMenu from "./ActionMenu";
 import FilterButton from "./FilterButton";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import SidebarIcon from "./SidebarIcon";
@@ -15,6 +15,9 @@ import LearningData from "./LearningData";
 import RetakeReview from "./RetakeReview";
 import GradeSingleAdd from "./GradeSingleAdd";
 import SubmissionProgress from "./SubmissionProgress";
+import bannerPhoto1 from "./home-banner-1.webp";
+import bannerPhoto2 from "./home-banner-2.webp";
+import bannerPhoto3 from "./home-banner-3.webp";
 const sections = [
   ["⌂", "home", "Trang chủ"],
   ["♙", "accounts", "Quản lý tài khoản"],
@@ -33,12 +36,13 @@ const sections = [
   ["⌁", "learning", "Dữ liệu học tập"],
   ["↺", "retakes", "Yêu cầu học lại"],
 ];
-function Logo() {
-  return (
-    <div className="logo">
-      The <strong>Toeic</strong> Lab<span>╰────────╯</span>
-    </div>
-  );
+function Logo({ onHome }) {
+  const brand = <>The <strong>Toeic</strong> Lab<span aria-hidden="true">╰────────╯</span></>;
+  return onHome ? (
+    <button type="button" className="logo logo-home" onClick={onHome} aria-label="The Toeic Lab – Trang chủ">
+      {brand}
+    </button>
+  ) : <div className="logo">{brand}</div>;
 }
 
 function EditProfile({ user, onSave, onCancel, run }) {
@@ -383,7 +387,7 @@ function toggleMenu(title) {
 
 <aside className={sidebarCollapsed ? "sidebar-collapsed" : ""}>
   <div className="sidebar-logo">
-    {!sidebarCollapsed && <Logo />}
+    {!sidebarCollapsed && <Logo onHome={() => S("home")} />}
     <button
       type="button"
       className="sidebar-toggle"
@@ -1038,7 +1042,34 @@ function Password({ run, done }) {
     </form>
   );
 }
+const homeBannerPhotos = [bannerPhoto1, bannerPhoto2, bannerPhoto3];
+
 function Dashboard({ learning, run, user }) {
+  const [slide, setSlide] = useState(0);
+  const [dragOffset, setDragOffset] = useState(null);
+  const drag = useRef(null);
+
+  function startDrag(event) {
+    if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragOffset(0);
+  }
+
+  function finishDrag(event) {
+    const start = drag.current;
+    if (start?.id !== event.pointerId) return;
+    drag.current = null;
+    setDragOffset(null);
+    if (event.type !== "pointerup") return;
+    const distance = event.clientX - start.x;
+    if (Math.abs(distance) > 45 && Math.abs(distance) > Math.abs(event.clientY - start.y)) {
+      moveSlide(distance < 0 ? 1 : -1);
+    }
+  }
+  function moveSlide(direction) {
+    setSlide(current => (current + direction + homeBannerPhotos.length) % homeBannerPhotos.length);
+  }
   const [d, D] = useState(null),
     [tab, ST] = useState("grades"),
     [q, Q] = useState("");
@@ -1049,9 +1080,24 @@ function Dashboard({ learning, run, user }) {
   return (
     <>
       {!learning && (
-        <div className="hero">
-          <div>
-            <span className="eyebrow">THE TOEIC LAB / LEARNING MANAGEMENT</span>
+        <div
+          className={"hero home-banner" + (dragOffset === null ? "" : " is-dragging")}
+          onPointerDown={startDrag}
+          onPointerMove={(event) => {
+            if (drag.current?.id === event.pointerId) {
+              setDragOffset(event.clientX - drag.current.x);
+            }
+          }}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onLostPointerCapture={finishDrag}
+        >
+          <div className="home-banner-track" aria-hidden="true"
+            style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
+            {homeBannerPhotos.map(photo => <img key={photo} src={photo} alt="" draggable={false} />)}
+          </div>
+          <div className="home-banner-copy">
+            <span className="eyebrow">THE TOEIC LAB</span>
             <h2>Chào mừng, {user.name.split(" ").pop()}!</h2>
             <p>
               Mỗi buổi học là một bước tiến.
@@ -1062,11 +1108,10 @@ function Dashboard({ learning, run, user }) {
               Quản lý lớp học · Bài tập · Kết quả học tập
             </span>
           </div>
-          <div className="heroart">
-            <span>THE</span>
-            <strong>TOEIC</strong>
-            <span>LAB</span>
-            <i>Learn. Practice. Achieve.</i>
+          <div className="home-banner-controls" aria-label="Điều khiển banner">
+            <button type="button" onClick={() => moveSlide(-1)} aria-label="Ảnh trước">‹</button>
+            <span aria-live="polite">{slide + 1} / {homeBannerPhotos.length}</span>
+            <button type="button" onClick={() => moveSlide(1)} aria-label="Ảnh tiếp theo">›</button>
           </div>
         </div>
       )}
