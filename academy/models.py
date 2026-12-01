@@ -452,9 +452,11 @@ class SubmissionException(Record):
 
 def submission_evidence_storage():
     from django.conf import settings
-    from django.core.files.storage import FileSystemStorage
+    from django.core.files.storage import FileSystemStorage, storages
 
     # Evidence is private and must not be served by the public media URL.
+    if "submission_evidence" in settings.STORAGES:
+        return storages["submission_evidence"]
     return FileSystemStorage(location=settings.VAR_DIR / "submission-evidence")
 
 
