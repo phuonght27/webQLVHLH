@@ -2017,3 +2017,71 @@ nav button {
 .grade-single-add .grade-single-selectors label { min-width: 0; }
 .grade-single-add .grade-single-selectors select:disabled { background: #f5f6fb; color: #8894ad; }
 @media(max-width:550px) { .grade-single-add .grade-single-selectors { grid-template-columns: 1fr; } }
+
+/* Homepage banner and sidebar home button */
+button.logo-home {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.logo-home:focus-visible {
+  outline: 2px solid #96c5ff;
+  outline-offset: 4px;
+}
+.home-banner-gallery {
+  position: relative;
+  flex: 0 1 49%;
+  min-width: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #193f7d;
+}
+.home-banner-photo {
+  width: 100%;
+  height: clamp(160px, 20vw, 250px);
+  background-image: url("./home-banner.webp");
+  background-repeat: no-repeat;
+  background-size: 300% auto;
+  transition: background-position 280ms ease;
+}
+.home-banner-controls {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 20px;
+  color: white;
+  background: #10264fe6;
+  font-size: 12px;
+}
+.home-banner-controls button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: #ffffff20;
+  font-size: 22px;
+  line-height: 1;
+}
+.home-banner-controls button:hover,
+.home-banner-controls button:focus-visible {
+  background: #ffffff45;
+}
+@media (max-width: 700px) {
+  .hero:has(.home-banner-gallery) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-banner-photo { transition: none; }
+}

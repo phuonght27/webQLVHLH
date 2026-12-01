@@ -33,12 +33,13 @@ const sections = [
   ["⌁", "learning", "Dữ liệu học tập"],
   ["↺", "retakes", "Yêu cầu học lại"],
 ];
-function Logo() {
-  return (
-    <div className="logo">
-      The <strong>Toeic</strong> Lab<span>╰────────╯</span>
-    </div>
-  );
+function Logo({ onHome }) {
+  const brand = <>The <strong>Toeic</strong> Lab<span aria-hidden="true">╰────────╯</span></>;
+  return onHome ? (
+    <button type="button" className="logo logo-home" onClick={onHome} aria-label="The Toeic Lab – Trang chủ">
+      {brand}
+    </button>
+  ) : <div className="logo">{brand}</div>;
 }
 
 function EditProfile({ user, onSave, onCancel, run }) {
@@ -383,7 +384,7 @@ function toggleMenu(title) {
 
 <aside className={sidebarCollapsed ? "sidebar-collapsed" : ""}>
   <div className="sidebar-logo">
-    {!sidebarCollapsed && <Logo />}
+    {!sidebarCollapsed && <Logo onHome={() => S("home")} />}
     <button
       type="button"
       className="sidebar-toggle"
@@ -1038,7 +1039,13 @@ function Password({ run, done }) {
     </form>
   );
 }
+const homeBannerPhotos = ["Học tiếng Anh với tai nghe", "Vở ghi và dụng cụ học tập", "Học nhóm trong lớp"];
+
 function Dashboard({ learning, run, user }) {
+  const [slide, setSlide] = useState(0);
+  function moveSlide(direction) {
+    setSlide(current => (current + direction + homeBannerPhotos.length) % homeBannerPhotos.length);
+  }
   const [d, D] = useState(null),
     [tab, ST] = useState("grades"),
     [q, Q] = useState("");
@@ -1062,11 +1069,18 @@ function Dashboard({ learning, run, user }) {
               Quản lý lớp học · Bài tập · Kết quả học tập
             </span>
           </div>
-          <div className="heroart">
-            <span>THE</span>
-            <strong>TOEIC</strong>
-            <span>LAB</span>
-            <i>Learn. Practice. Achieve.</i>
+          <div className="home-banner-gallery" aria-label="Ảnh banner">
+            <div
+              className="home-banner-photo"
+              role="img"
+              aria-label={homeBannerPhotos[slide]}
+              style={{ backgroundPosition: `${slide * 50}% center` }}
+            />
+            <div className="home-banner-controls">
+              <button type="button" onClick={() => moveSlide(-1)} aria-label="Ảnh trước">‹</button>
+              <span aria-live="polite">{slide + 1} / {homeBannerPhotos.length}</span>
+              <button type="button" onClick={() => moveSlide(1)} aria-label="Ảnh tiếp theo">›</button>
+            </div>
           </div>
         </div>
       )}
