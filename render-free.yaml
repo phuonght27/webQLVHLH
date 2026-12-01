@@ -1,0 +1,40 @@
+# Select this Blueprint path explicitly to request only a free web service.
+services:
+  - type: web
+    name: webqlvhlh-free
+    runtime: python
+    branch: main
+    plan: free
+    autoDeployTrigger: commit
+    buildCommand: bash scripts/render-build.sh
+    startCommand: bash scripts/render-start.sh
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.render_free_settings
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DATA_DIR
+        value: /tmp/webqlvhlh
+      - key: RENDER_REQUIREMENTS
+        value: requirements-render-free.txt
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET_NAME
+        value: academy-private
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false

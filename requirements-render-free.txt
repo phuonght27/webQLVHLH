@@ -1,0 +1,2 @@
+-r requirements-render.txt
+django-storages[s3]==1.14.6
