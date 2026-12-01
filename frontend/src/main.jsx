@@ -634,7 +634,7 @@ function toggleMenu(title) {
               user.role === "QLLH" ? (
                 <ManagerPassword user={user} notify={notify} done={() => { U(null); M(null); }} />
               ) : (
-                <Password run={run} done={() => { U(null); M(null); }} />
+                <Password run={run} user={user} notify={notify} done={() => { U(null); M(null); }} />
               )
             ) : (
               <Editor
@@ -985,7 +985,8 @@ function FirstPasswordChange({ run, error, toast, onLogin, notify }) {
     </div>
   );
 }
-function Password({ run, done }) {
+function Password({ run, done, user, notify }) {
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState("");
   const [visible, setVisible] = useState({});
   const passwordFields = [
@@ -993,6 +994,9 @@ function Password({ run, done }) {
     ["password", "Mật khẩu mới"],
     ["confirm_password", "Xác nhận mật khẩu mới"],
   ];
+  if (recovering) {
+    return <ManagerPassword user={user} notify={notify} done={done} initialMode="forgot" />;
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -1034,6 +1038,9 @@ function Password({ run, done }) {
           </div>
         </label>
       ))}
+      <button className="link cm-forgot" type="button" onClick={() => setRecovering(true)}>
+        Quên mật khẩu?
+      </button>
       {error && <div id="password-confirmation-error" role="alert" className="alert">{error}</div>}
       <p className="muted">
         Sau khi đổi mật khẩu, hệ thống sẽ đăng xuất các phiên hiện tại.
