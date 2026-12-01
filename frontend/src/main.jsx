@@ -1010,9 +1010,6 @@ function Password({ run, done, user, notify }) {
       }}
     >
       <h2>Đổi mật khẩu</h2>
-      <button className="link cm-forgot" type="button" onClick={() => setRecovering(true)}>
-        Quên mật khẩu?
-      </button>
       {passwordFields.map(([name, label]) => (
         <label key={name}>
           {label}
@@ -1037,6 +1034,9 @@ function Password({ run, done, user, notify }) {
           </div>
         </label>
       ))}
+      <button className="link cm-forgot" type="button" onClick={() => setRecovering(true)}>
+        Quên mật khẩu?
+      </button>
       {error && <div id="password-confirmation-error" role="alert" className="alert">{error}</div>}
       <p className="muted">
         Sau khi đổi mật khẩu, hệ thống sẽ đăng xuất các phiên hiện tại.
