@@ -10,7 +10,8 @@ from django.http import Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .models import Account, Allocation, Classroom, Counter, Course, Enrollment, Room, Schedule, ScheduleDay, Session, Shift
+from .admin_access import admin_change_reason, is_system_admin
+from .models import Account, Allocation, Branch, Classroom, Counter, Course, Enrollment, Room, Schedule, ScheduleDay, Session, Shift
 from .services import classes_for, validate_active_parents
 from .views import api, audit, data, denied, guard
 
@@ -35,7 +36,10 @@ def class_code(course, reserve=False):
     return f"{course.symbol}{number + 1:03d}"
 
 
-def students_for(user):
+def students_for(user, branch_id=None):
+    if is_system_admin(user):
+        qs = Account.objects.filter(role="HV", is_active=True, branch__is_active=True)
+        return qs.filter(branch_id=branch_id) if branch_id is not None else qs
     return Account.objects.filter(role="HV", is_active=True, branch_id=user.branch_id).filter(
         Q(created_by=user) | Q(enrollment__classroom__manager=user, enrollment__deleted_at=None)
     ).distinct()
@@ -160,13 +164,26 @@ def class_json(c):
         "can_hard_delete": can_hard_delete_class(c)}
 
 
+def class_audit_data(classroom):
+    return {
+        "Mã lớp": classroom.code,
+        "Chi nhánh": str(classroom.branch),
+        "QLLH phụ trách": str(classroom.manager),
+        "Giáo viên phụ trách": str(classroom.teacher),
+        "Ngày bắt đầu": classroom.start_date.isoformat(),
+        "Ngày kết thúc": classroom.end_date.isoformat(),
+        "Đã lưu trữ": bool(classroom.archived_at),
+    }
+
+
 @api
 @require_http_methods(["GET"])
 def options(r):
     blocked = guard(r)
     if blocked is not None:
         return blocked
-    if r.user.role not in ["QLLH", "QLCN"]:
+    admin = is_system_admin(r.user)
+    if not admin and r.user.role not in ["QLLH", "QLCN"]:
         return denied()
     courses = Course.objects.filter(deleted_at=None, archived_at=None).order_by("pk")
     shifts = Shift.objects.filter(deleted_at=None, archived_at=None).order_by("start")
@@ -176,6 +193,23 @@ def options(r):
         "shifts": [{"id": s.pk, "name": s.name, "start": s.start.strftime("%H:%M"), "end": s.end.strftime("%H:%M")} for s in shifts],
     }
     if r.user.role == "QLCN":
+        return JsonResponse(catalogue)
+    if admin:
+        def person(account):
+            return {"id": account.pk, "code": account.username, "name": account.full_name,
+                    "branch_id": account.branch_id}
+
+        staff = Account.objects.filter(is_active=True, branch__is_active=True).order_by("username")
+        catalogue.update({
+            "branches": [{"id": branch.pk, "name": str(branch)} for branch in Branch.objects.filter(is_active=True).order_by("code")],
+            "managers": [person(account) for account in staff.filter(role="QLLH")],
+            "teachers": [person(account) for account in staff.filter(role="GV")],
+            "students": [person(account) for account in students_for(r.user).order_by("username")],
+            "classes": [{**class_json(c), "branch_id": c.branch_id} for c in active_classes(r.user)
+                        .select_related("course", "teacher", "manager").filter(end_date__gte=timezone.localdate()).order_by("code")],
+            "rooms": [{"id": room.pk, "name": room.name, "branch_id": room.branch_id}
+                      for room in Room.objects.filter(is_active=True, branch__is_active=True).order_by("name")],
+        })
         return JsonResponse(catalogue)
     catalogue.update({
         "manager": {"id": r.user.pk, "code": r.user.username, "name": r.user.full_name},
@@ -196,7 +230,8 @@ def manage(r, kind, pk=None):
     if kind not in KINDS:
         raise Http404
     catalogue = kind in ["courses", "shifts"]
-    if r.user.role != "QLLH" and not (r.user.role == "QLCN" and catalogue):
+    admin = is_system_admin(r.user)
+    if not admin and r.user.role != "QLLH" and not (r.user.role == "QLCN" and catalogue):
         return denied()
     if r.method != "GET":
         return mutate(r, kind, pk)
@@ -215,7 +250,7 @@ def manage(r, kind, pk=None):
             rows = [{"id": s.pk, "name": s.name, "start": s.start.strftime("%H:%M"), "end": s.end.strftime("%H:%M"),
                 "used": Schedule.objects.filter(shift=s).exists() or Session.objects.filter(shift=s).exists(),
                 "archived": bool(s.archived_at)} for s in qs]
-        return JsonResponse({"rows": rows, "can_write": r.user.role == "QLCN"})
+        return JsonResponse({"rows": rows, "can_write": admin or r.user.role == "QLCN"})
     if kind == "classes":
         qs = classes_for(r.user).select_related("course", "teacher", "manager")
         if pk:
@@ -223,10 +258,18 @@ def manage(r, kind, pk=None):
             if not c:
                 raise Http404
             result = class_json(c)
+            if admin:
+                result["branch_id"] = c.branch_id
             result["members"] = [{"id": e.pk, "student_id": e.student_id, "code": e.student.username,
                 "name": e.student.full_name, "left": bool(e.left_at)} for e in Enrollment.objects.filter(classroom=c, deleted_at=None).select_related("student").order_by("student__username")]
             return JsonResponse(result)
-        return JsonResponse({"rows": [class_json(c) for c in qs.filter(archived_at__isnull=not archived).order_by("code")]})
+        rows = []
+        for c in qs.filter(archived_at__isnull=not archived).order_by("code"):
+            row = class_json(c)
+            if admin:
+                row["branch_id"] = c.branch_id
+            rows.append(row)
+        return JsonResponse({"rows": rows})
     if kind == "schedules":
         qs = Session.objects.filter(classroom__in=classes_for(r.user), schedule__deleted_at=None).select_related(
             "classroom__course", "classroom__teacher", "classroom__manager", "shift", "room", "schedule")
@@ -247,6 +290,10 @@ def manage(r, kind, pk=None):
             "manager": s.classroom.manager.full_name, "cancelled": s.cancelled,
             "past": taught(s), "can_delete": can_delete_session(s),
             "archived": bool(s.archived_at or s.schedule.archived_at or s.classroom.archived_at)} for s in qs.order_by("date", "shift__start", "pk")]
+        if admin:
+            branch_by_class = dict(classes_for(r.user).values_list("pk", "branch_id"))
+            for row in rows:
+                row["branch_id"] = branch_by_class[row["classroom_id"]]
         return JsonResponse({"rows": rows})
     raise Http404
 
@@ -267,17 +314,19 @@ def delete_session(r, pk):
     blocked = guard(r)
     if blocked is not None:
         return blocked
-    if r.user.role != "QLLH":
+    admin = is_system_admin(r.user)
+    if r.user.role != "QLLH" and not admin:
         return denied()
+    reason = admin_change_reason(data(r)) if admin else ""
+    eligible = Session.objects.filter(pk=pk, classroom__deleted_at=None, schedule__deleted_at=None)
+    if not admin:
+        eligible = eligible.filter(classroom__manager=r.user)
     with transaction.atomic():
-        schedule_id = Session.objects.filter(pk=pk, classroom__manager=r.user,
-            classroom__deleted_at=None, schedule__deleted_at=None).values_list("schedule_id", flat=True).first()
+        schedule_id = eligible.values_list("schedule_id", flat=True).first()
         if schedule_id is None:
             raise Http404
         schedule = Schedule.objects.select_for_update().get(pk=schedule_id)
-        session = Session.objects.select_for_update().select_related("classroom").filter(
-            pk=pk, classroom__manager=r.user, classroom__deleted_at=None,
-            schedule__deleted_at=None).first()
+        session = eligible.select_for_update().select_related("classroom").first()
         if not session:
             raise Http404
         if session_started(session):
@@ -285,7 +334,7 @@ def delete_session(r, pk):
         if not can_delete_session(session):
             raise ValidationError("Buổi học đã có dữ liệu liên quan, không thể xóa. Hãy dùng Ẩn nếu cần.")
         session_id = session.pk
-        audit(r.user, "hard_delete_session", session, {"session_id": session_id,
+        audit(r.user, "hard_delete_session", session, {"session_id": session_id, **({"reason": reason} if admin else {}),
             "schedule_id": session.schedule_id, "classroom": session.classroom.code,
             "number": session.number, "date": str(session.date)})
         schedule.excluded_dates = sorted(set(schedule.excluded_dates + [session.date.isoformat()]))
@@ -300,14 +349,20 @@ def session_visibility(r, pk):
     blocked = guard(r)
     if blocked is not None:
         return blocked
-    if r.user.role != "QLLH":
+    admin = is_system_admin(r.user)
+    if r.user.role != "QLLH" and not admin:
         return denied()
-    action = data(r).get("_action")
+    payload = data(r)
+    reason = admin_change_reason(payload) if admin else ""
+    action = payload.get("_action")
     if action not in ["archive", "restore"]:
         raise ValidationError("Thao tác lưu trữ không hợp lệ.")
     with transaction.atomic():
-        session = Session.objects.select_for_update().select_related("schedule", "classroom__course", "shift").filter(
-            pk=pk, classroom__manager=r.user, classroom__deleted_at=None, schedule__deleted_at=None).first()
+        sessions = Session.objects.select_for_update().select_related("schedule", "classroom__course", "shift").filter(
+            pk=pk, classroom__deleted_at=None, schedule__deleted_at=None)
+        if not admin:
+            sessions = sessions.filter(classroom__manager=r.user)
+        session = sessions.first()
         if not session:
             raise Http404
         if session.classroom.archived_at:
@@ -322,7 +377,8 @@ def session_visibility(r, pk):
             sync_manager_schedule(schedule, list(schedule.weekdays.values_list("weekday", flat=True)))
         session.archived_at = timezone.now() if action == "archive" else None
         session.save(update_fields=["archived_at"])
-        audit(r.user, action + "_session", session, {"session_id": session.pk, "schedule_id": session.schedule_id})
+        audit(r.user, action + "_session", session, {"session_id": session.pk, "schedule_id": session.schedule_id,
+            **({"reason": reason} if admin else {})})
     return JsonResponse({"ok": True, "id": session.pk})
 
 
@@ -336,16 +392,17 @@ def parse_date(value, field):
 @transaction.atomic
 def mutate(r, kind, pk=None):
     # Also used by legacy endpoints to prevent bypassing QLLH business rules.
-    if r.user.role not in ["QLLH", "QLCN"]:
+    admin = is_system_admin(r.user)
+    if not admin and r.user.role not in ["QLLH", "QLCN"]:
         return denied()
     catalogue = kind in ["courses", "shifts"]
-    if catalogue and r.user.role != "QLCN":
+    if not admin and catalogue and r.user.role != "QLCN":
         return denied()
-    if not catalogue and r.user.role != "QLLH":
+    if not admin and not catalogue and r.user.role != "QLLH":
         return denied()
     model = KINDS[kind]
     qs = model.objects.filter(deleted_at=None)
-    if kind == "classes":
+    if kind == "classes" and not admin:
         qs = qs.filter(manager=r.user)
     elif kind in ["schedules", "enrollments"]:
         qs = qs.filter(classroom__in=classes_for(r.user))
@@ -354,7 +411,13 @@ def mutate(r, kind, pk=None):
         raise Http404
     if r.method in ["PATCH", "DELETE"] and not obj:
         raise Http404
-    payload = data(r) if r.method != "DELETE" else {}
+    payload = data(r) if admin or r.method != "DELETE" else {}
+    reason = admin_change_reason(payload) if admin else ""
+    audit_detail = {"reason": reason} if admin else {}
+    if isinstance(obj, Classroom):
+        audit_detail["before"] = class_audit_data(obj)
+    if isinstance(obj, Enrollment):
+        audit_detail.update({"classroom": obj.classroom.code, "student": str(obj.student)})
     action = payload.get("_action")
     if r.method == "DELETE" or action in ["archive", "restore"]:
         if not obj:
@@ -370,7 +433,9 @@ def mutate(r, kind, pk=None):
                 if not can_hard_delete_class(obj):
                     raise ValidationError("Lớp đã có lịch học hoặc dữ liệu học tập, không thể xóa cứng. Hãy dùng Ẩn nếu cần.")
                 code = obj.code
-                audit(r.user, "hard_delete", obj, {"class_code": code, "enrollments_removed": len(members)})
+                audit(r.user, "hard_delete", obj, {
+                    **audit_detail, "class_code": code, "enrollments_removed": len(members),
+                })
                 Enrollment.objects.filter(pk__in=members).delete()
                 obj.delete()
                 return JsonResponse({"ok": True, "hard_deleted": True, "code": code})
@@ -399,7 +464,9 @@ def mutate(r, kind, pk=None):
                             session.save(update_fields=["cancelled"])
                 else:
                     sync_manager_schedule(schedule, list(schedule.weekdays.values_list("weekday", flat=True)))
-        audit(r.user, action or "delete", obj)
+        if isinstance(obj, Classroom):
+            audit_detail["after"] = class_audit_data(obj)
+        audit(r.user, action or "delete", obj, audit_detail)
         return JsonResponse({"ok": True})
     if kind in ["courses", "shifts"]:
         if obj and obj.archived_at:
@@ -425,7 +492,7 @@ def mutate(r, kind, pk=None):
         obj.full_clean()
         obj.save()
     elif kind == "classes":
-        if payload.get("manager") is not None and str(payload["manager"]) != str(r.user.pk):
+        if not admin and payload.get("manager") is not None and str(payload["manager"]) != str(r.user.pk):
             raise ValidationError({"manager": "QLLH phụ trách được tự động gán theo tài khoản đăng nhập."})
         if obj:
             editable_class(obj)
@@ -436,6 +503,14 @@ def mutate(r, kind, pk=None):
         else:
             course = lookup(Course, payload.get("course"), "course", deleted_at=None, archived_at=None)
             obj = Classroom(course=course, manager=r.user, branch=r.user.branch, code=class_code(course, reserve=True))
+        if admin:
+            manager = lookup(Account, payload.get("manager", obj.manager_id), "manager",
+                             role="QLLH", is_active=True, branch__is_active=True)
+            if not pk:
+                obj.branch_id = manager.branch_id
+            elif obj.branch_id != manager.branch_id:
+                raise ValidationError({"manager": "QLLH phải thuộc cùng chi nhánh với lớp."})
+            obj.manager = manager
         obj.teacher = lookup(Account, payload.get("teacher", obj.teacher_id), "teacher", role="GV", is_active=True)
         obj.start_date = parse_date(payload.get("start_date", str(obj.start_date) if obj.start_date else ""), "start_date")
         obj.end_date = parse_date(payload.get("end_date", str(obj.end_date) if obj.end_date else ""), "end_date")
@@ -445,7 +520,7 @@ def mutate(r, kind, pk=None):
         obj.full_clean()
         obj.save()
         if "students" in payload:
-            add_students(r.user, obj, payload["students"])
+            add_students(r.user, obj, payload["students"], reason)
         for schedule in Schedule.objects.filter(classroom=obj, deleted_at=None, archived_at=None):
             sync_manager_schedule(schedule, list(schedule.weekdays.values_list("weekday", flat=True)))
     elif kind == "enrollments":
@@ -455,7 +530,18 @@ def mutate(r, kind, pk=None):
                 obj.left_at = timezone.now()
                 obj.save(update_fields=["left_at"])
             elif payload.get("_action") == "rejoin":
-                add_students(r.user, obj.classroom, [obj.student_id])
+                add_students(r.user, obj.classroom, [obj.student_id], reason)
+            elif admin and payload.get("_action") == "replace":
+                editable_class(obj.classroom)
+                if obj.left_at or str(payload.get("student")) == str(obj.student_id):
+                    raise ValidationError("Hãy chọn một học viên khác để thay học viên đang học.")
+                previous_student = str(obj.student)
+                add_students(r.user, obj.classroom, [payload.get("student")], reason, replacing=True)
+                replacement = Account.objects.get(pk=payload["student"])
+                obj.left_at = timezone.now()
+                obj.save(update_fields=["left_at"])
+                audit_detail.update({"before": {"Học viên": previous_student},
+                                     "after": {"Học viên": str(replacement)}})
             else:
                 raise ValidationError("Không được đổi lớp/học viên của bản ghi tham gia lớp.")
         else:
@@ -464,7 +550,7 @@ def mutate(r, kind, pk=None):
                 raise Http404
             editable_class(classroom)
             ids = payload.get("students", [payload.get("student")])
-            add_students(r.user, classroom, ids)
+            add_students(r.user, classroom, ids, reason)
             return JsonResponse({"ok": True})
     elif kind == "schedules":
         if obj:
@@ -486,25 +572,32 @@ def mutate(r, kind, pk=None):
         sync_manager_schedule(obj, payload.get("days", []))
     else:
         raise Http404
-    audit(r.user, "update" if pk else "create", obj)
+    if isinstance(obj, Classroom):
+        audit_detail["after"] = class_audit_data(obj)
+    audit(r.user, action if admin and action == "replace" else "update" if pk else "create", obj, audit_detail)
     return JsonResponse({"ok": True, "id": obj.pk})
 
 
-def add_students(user, classroom, ids):
+def add_students(user, classroom, ids, reason="", replacing=False):
     editable_class(classroom)
     if not isinstance(ids, list) or any(not str(i).isdigit() for i in ids):
         raise ValidationError({"students": "Danh sách học viên không hợp lệ."})
     ids = [int(i) for i in ids]
     if len(ids) != len(set(ids)):
         raise ValidationError({"students": "Không được chọn học viên trùng lặp."})
-    choices = {u.pk: u for u in students_for(user).filter(pk__in=ids)}
+    choices = {u.pk: u for u in students_for(user, classroom.branch_id).filter(pk__in=ids)}
     if len(choices) != len(ids):
         raise ValidationError({"students": "Học viên không hoạt động hoặc ngoài phạm vi quản lý."})
+    enrollments = Enrollment.objects.select_for_update() if replacing else Enrollment.objects
     for student in choices.values():
-        membership, created = Enrollment.objects.get_or_create(classroom=classroom, student=student)
+        membership, created = enrollments.get_or_create(classroom=classroom, student=student)
         if not created:
+            if replacing and not membership.left_at and not membership.deleted_at:
+                raise ValidationError("Học viên thay thế đang học trong lớp này.")
             membership.left_at = None
             membership.deleted_at = None
             membership.save(update_fields=["left_at", "deleted_at"])
-        audit(user, "enroll", membership)
+        audit(user, "enroll", membership, {
+            "classroom": classroom.code, "student": str(student), **({"reason": reason} if reason else {}),
+        })
 

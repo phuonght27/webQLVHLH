@@ -18,6 +18,7 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from .account_import import account_import_roles, read_account_workbook
+from .admin_access import admin_change_reason, is_system_admin
 from .gmail_backend import GmailAPIError
 from .models import *
 from .services import *
@@ -90,9 +91,11 @@ def denied():
 def guard(r):
     if not r.user.is_authenticated or not r.user.is_active:
         return JsonResponse({"error": "Vui lòng đăng nhập."}, status=401)
+    if r.user.role == "SA" and not is_system_admin(r.user):
+        return denied()
     if r.user.role != "SA" and r.user.branch_id and not r.user.branch.is_active:
         return JsonResponse({"error": "Chi nhánh đã ngừng hoạt động."}, status=403)
-    if r.user.must_change_password:
+    if r.user.must_change_password and not is_system_admin(r.user):
         return JsonResponse(
             {"error": "Vui lòng đổi mật khẩu lần đầu.", "must_change_password": True},
             status=403,
@@ -111,7 +114,7 @@ def user_data(u):
         "phone": u.phone,
         "address": u.address,
         "avatar": u.avatar.url if u.avatar else None,
-        "must_change_password": u.must_change_password,
+        "must_change_password": u.must_change_password and not is_system_admin(u),
         "branch_id": u.branch_id,
     }
 
@@ -492,6 +495,10 @@ def records(r, kind, pk=None):
     if r.method == "PATCH" and not obj and restrict_creation:
         return denied()
     if r.method == "GET":
+        if is_system_admin(r.user) and kind in ["accounts", "grades"] and r.GET.get("filter_branch"):
+            branch_id = int(r.GET["filter_branch"])
+            branch_field = "branch_id" if kind == "accounts" else "enrollment__classroom__branch_id"
+            qs = qs.filter(**{branch_field: branch_id})
         if r.GET.get("form"):
             if not can_edit:
                 return denied()
@@ -617,6 +624,12 @@ def records(r, kind, pk=None):
                 cutoff = {"lt5": Decimal("5"), "lt6.5": Decimal("6.5"), "lt8": Decimal("8"), "gte8": Decimal("8")}[overall_range]
                 matching_ids = [g.pk for g in qs if (g.overall >= cutoff if overall_range == "gte8" else g.overall < cutoff)]
                 qs = qs.filter(pk__in=matching_ids)
+        if is_system_admin(r.user) and kind in ["accounts", "grades"]:
+            filter_options.append({
+                "name": "branch",
+                "label": "Chi nhánh",
+                "choices": [{"value": str(branch.pk), "label": str(branch)} for branch in Branch.objects.order_by("code")],
+            })
         if kind == "accounts":
             # Match the account visibility in scoped(), even for roles with no records yet.
             if r.user.role == "SA" or r.user.is_superuser:
@@ -785,6 +798,9 @@ def records(r, kind, pk=None):
             audit(r.user, action, obj)
             return JsonResponse({"ok": True})
         before = row(kind, obj) if obj else None
+        if kind == "classes" and obj:
+            from .class_management import class_audit_data
+            class_before = class_audit_data(obj)
         if r.user.role == "QLCN" and kind == "schedules" and obj:
             return denied()
         if r.user.role == "QLCN" and kind == "classes" and obj:
@@ -864,7 +880,12 @@ def records(r, kind, pk=None):
                 before=before or {},
                 after=row(kind, target),
             )
-        audit(r.user, "update" if obj else "create", target)
+        audit_detail = None
+        if kind == "classes" and obj:
+            audit_detail = {"before": class_before, "after": class_audit_data(target)}
+        elif before and kind in ["accounts", "grades", "assignments", "allocations", "comments"]:
+            audit_detail = {"before": before, "after": row(kind, target)}
+        audit(r.user, "update" if obj else "create", target, audit_detail)
         return JsonResponse(
             {"ok": True, "id": target.pk, "temporary_password": temporary}
         )
@@ -915,17 +936,19 @@ def overview(r):
 
 @api
 @require_http_methods(["POST"])
-def bulk(r, kind):
-    if r.user.is_authenticated and r.user.role == "SA":
-        return denied()
+def bulk(r, kind, admin_grades=False):
     blocked = guard(r)
     if blocked is not None:
         return blocked
+    if admin_grades != is_system_admin(r.user):
+        return denied()
     if kind not in ["accounts", "grades", "allocations"] or not can_write(kind, r.user):
         return denied()
     if kind == "accounts":
         return bulk_accounts(r)
-    rows = data(r).get("rows", [])
+    payload = data(r)
+    reason = admin_change_reason(payload) if admin_grades else ""
+    rows = payload.get("rows", [])
     if not 1 <= len(rows) <= 200:
         raise ValidationError("Mỗi lần nhập từ 1 đến 200 dòng.")
     output = []
@@ -935,6 +958,8 @@ def bulk(r, kind):
             if not f.is_valid():
                 raise ValidationError(f"Dòng {index}: {f.errors.as_text()}")
             obj = f.save(commit=False)
+            if admin_grades and (obj.enrollment.left_at or not obj.enrollment.student.is_active):
+                raise ValidationError(f"Dòng {index}: Học viên không còn hoạt động trong lớp.")
             if kind == "allocations":
                 if obj.assignment.teacher_id != r.user.pk and not r.user.is_superuser:
                     raise ValidationError("Bài tập không thuộc giáo viên hiện tại.")
@@ -949,7 +974,7 @@ def bulk(r, kind):
                 GradeHistory.objects.create(
                     grade=obj, author=r.user, before={}, after=row(kind, obj)
                 )
-            audit(r.user, "bulk_create", obj)
+            audit(r.user, "bulk_create", obj, {"reason": reason, "after": row(kind, obj)} if admin_grades else None)
             output.append(
                 {
                     "code": getattr(obj, "username", obj.pk),
@@ -1205,8 +1230,10 @@ def progress(r):
     by_class = {}
     for allocation in allocations:
         by_class.setdefault(allocation.classroom_id, []).append(allocation)
-    submissions = list(Submission.objects.filter(
-        enrollment__in=members, deleted_at=None).select_related("allocation"))
+    submissions = Submission.objects.filter(enrollment__in=members, deleted_at=None).select_related("allocation")
+    if is_system_admin(r.user):
+        submissions = submissions.filter(submitted_at__isnull=False)
+    submissions = list(submissions)
     by_member_allocation = {(sub.enrollment_id, sub.allocation_id): sub for sub in submissions}
     latest_change = {}
     for exception in SubmissionException.objects.filter(

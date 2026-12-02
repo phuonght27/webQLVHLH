@@ -33,8 +33,9 @@ function Dialog({ title, close, children, className = "" }) {
   </section></div>;
 }
 
-export default function Homework({ user, notify, refresh, open }) {
+export default function Homework({ user, notify, refresh, open, listTools, updateAdminStatus }) {
   const student = user.role === "HV", teacher = user.role === "GV";
+  const admin = user.role === "SA";
   const [rows, setRows] = useState(null), [selected, select] = useState(null);
   const [detail, setDetail] = useState(null), [creating, create] = useState(false);
   const [error, setError] = useState("");
@@ -56,10 +57,12 @@ export default function Homework({ user, notify, refresh, open }) {
   return <div className="homework">
     {error && <div role="alert" className="alert">{error}<button onClick={reload}>Thử lại</button></div>}
     {!selected ? <>
-      <AssignmentList rows={rows} user={user} hasClasses={hasClasses} show={show} create={() => create(true)} edit={editAssignment} formatDate={date}
+      <AssignmentList rows={rows} user={user} hasClasses={hasClasses} show={show} create={() => create(true)} edit={editAssignment} formatDate={date} listTools={listTools}
         allocate={id => open({ type: "allocate", id })} remove={async row => {
           if (!confirm(`Bạn có chắc chắn xóa bài tập “${row.title}”?`)) return;
-          try { await api(`homework/assignments/${row.assignment_id}/`, null, "DELETE"); notify("Đã xóa bài tập."); await reload(); } catch(e) { setError(e.message); }
+          const reason = admin ? window.prompt("Lý do xóa bài tập")?.trim() : "";
+          if (admin && !reason) return;
+          try { await api(`homework/assignments/${row.assignment_id}/`, admin ? { reason } : null, "DELETE"); notify("Đã xóa bài tập."); await reload(); } catch(e) { setError(e.message); }
         }} />
     </> : <>
       <button className={student ? "student-detail-back" : ""} onClick={() => { select(null); setDetail(null); }}>← Quay lại danh sách bài tập</button>
@@ -75,13 +78,13 @@ export default function Homework({ user, notify, refresh, open }) {
           <p>Giáo viên: <b>{detail.teacher}</b> · Hạn nộp: <b>{date(detail.deadline)}</b></p>
           <h3>Nội dung bài tập</h3><AssignmentDescription text={detail.description || "Chưa có mô tả."} />
           <h3>Tài liệu đề bài</h3>{detail.files.length ? <Files files={detail.files} /> : <p className="muted">Không có tệp đính kèm.</p>}
-          {teacher && <button onClick={() => editAssignment(detail.assignment_id)}>Chỉnh sửa bài tập / hạn nộp</button>}
+          {(teacher || admin) && <button onClick={() => editAssignment(detail.assignment_id)}>Chỉnh sửa bài tập / hạn nộp</button>}
         </section>
-        <TeacherSubmissions key={detail.id} detail={detail} teacher={teacher} userId={user.id} reload={reload} notify={notify} />
+        <TeacherSubmissions key={detail.id} detail={detail} teacher={teacher} admin={admin} updateAdminStatus={updateAdminStatus} userId={user.id} reload={reload} notify={notify} />
       </>}
     </>}
-    {editing && <AssignmentEditor id={editing} formatDate={date} close={() => editAssignment(null)} saved={async () => { editAssignment(null); await reload(); notify("Đã cập nhật bài tập."); }} />}
-    {creating && <CreateHomework close={() => create(false)} done={async () => { create(false); await reload(); }} notify={notify} />}
+    {editing && <AssignmentEditor admin={admin} id={editing} formatDate={date} close={() => editAssignment(null)} saved={async () => { editAssignment(null); await reload(); notify("Đã cập nhật bài tập."); }} />}
+    {creating && <CreateHomework admin={admin} close={() => create(false)} done={async () => { create(false); await reload(); }} notify={notify} />}
   </div>;
 }
 
@@ -138,7 +141,7 @@ function StudentSubmission({ detail, reload, notify }) {
   </section>;
 }
 
-function TeacherSubmissions({ detail, teacher, userId, reload, notify }) {
+function TeacherSubmissions({ detail, teacher, admin, updateAdminStatus, userId, reload, notify }) {
   const [view, setView] = useState(null), [q, search] = useState("");
   const [updating, update] = useState(null), [file, chooseFile] = useState(null);
   const [status, filter] = useState(""), [page, paginate] = useState(1);
@@ -154,7 +157,7 @@ function TeacherSubmissions({ detail, teacher, userId, reload, notify }) {
       {filtered.slice((current - 1) * 10, current * 10).map(s => <tr key={s.enrollment}>
         <td><b>{s.student}</b><small className="student-code">{s.student_code}</small></td><td>{s.files.length ? <Files files={s.files} /> : "—"}</td><td><span className={`assignment-status ${statusTone(submissionLabel(s.status, detail.deadline, s.comments))}`}>{submissionLabel(s.status, detail.deadline, s.comments)}</span>{s.change_reason && <small className="student-code">{s.change_reason}</small>}</td><td>{date(s.submitted_at)}</td>
         <td>{s.comments.length ? `${s.comments.length} nhận xét` : "Chưa có nhận xét"}</td>
-        <td><ActionMenu><button disabled={!s.submitted_at} onClick={() => { setView(s.id); chooseFile(s.files[0] || null); }}>{teacher ? "Xem bài / Nhận xét" : "Xem bài nộp"}</button>{teacher && s.can_update_submission && <button onClick={() => update(s)}>Cập nhật</button>}</ActionMenu></td>
+        <td><ActionMenu><button disabled={!s.submitted_at} onClick={() => { setView(s.id); chooseFile(s.files[0] || null); }}>{teacher || admin ? "Xem bài / Nhận xét" : "Xem bài nộp"}</button>{teacher && s.can_update_submission && <button onClick={() => update(s)}>Cập nhật</button>}{admin && s.submitted_at && <button onClick={() => updateAdminStatus(s.id, s.student)}>Cập nhật</button>}</ActionMenu></td>
       </tr>)}
     </tbody></table></div>
     {!filtered.length && <p className="muted">Không có học viên phù hợp.</p>}
@@ -163,48 +166,64 @@ function TeacherSubmissions({ detail, teacher, userId, reload, notify }) {
     {selected && <Dialog className="submission-detail-dialog" title={`Bài làm · ${selected.student}`} close={() => setView(null)}>
       <p>{detail.title} · {detail.classroom} · {detail.session}</p><p>Thời gian nộp: {date(selected.submitted_at)}</p>
       <div className="assignment-work-viewer"><div className="assignment-work-files"><h3>Tệp bài làm</h3>{selected.files.map(f => <button key={f.id} aria-pressed={file?.id === f.id} onClick={() => chooseFile(f)}>{f.name}</button>)}<Files files={selected.files} /></div><div className="assignment-work-preview">{file && selected.files.some(f => f.id === file.id) ? /\.(pdf|png|jpe?g)$/i.test(file.name) ? <iframe title={`Xem ${file.name}`} src={`/api/files/${file.id}/preview/`} /> : <p>Tệp Word: <a href={`/api/files/${file.id}/`}>Tải xuống {file.name}</a> để xem nội dung.</p> : <p>Chọn một tệp để xem trước.</p>}</div></div>{selected.content && <p className="preserve-lines">{selected.content}</p>}
-      <CommentEditor submission={selected} teacher={teacher} userId={userId} reload={reload} notify={notify} />
+      <CommentEditor submission={selected} teacher={teacher} admin={admin} userId={userId} reload={reload} notify={notify} />
     </Dialog>}
   </section>;
 }
 
-function CommentEditor({ submission, teacher, userId, reload, notify }) {
+function CommentEditor({ submission, teacher, admin, userId, reload, notify }) {
   const [text, setText] = useState(""), [editing, edit] = useState(null), [value, setValue] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function write(id, content, archive = false) {
+    if (!admin) {
+      await api(`comments/${id ? id + "/" : ""}`, archive ? null : { submission: submission.id, content }, archive ? "DELETE" : id ? "PATCH" : "POST");
+      return true;
+    }
+    const reason = window.prompt("Lý do thay đổi nhận xét")?.trim();
+    if (!reason) return false;
+    await api(`super-admin/comments/${id ? id + "/" : ""}`, { submission: submission.id, content, reason, _action: archive ? "archive" : "save" }, id ? "PATCH" : "POST");
+    return true;
+  }
   async function save(fn) {
     setBusy(true); setError("");
-    try { await fn(); await reload(); notify("Đã cập nhật nhận xét."); } catch (e) { setError(e.message); }
+    try { if (await fn() !== false) { await reload(); notify("Đã cập nhật nhận xét."); } } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
   return <div className="homework-feedback"><h3>Nhận xét của giáo viên</h3>
     {error && <p className="alert" role="alert">{error}</p>}
     {!submission.comments.length && <p className="muted">Chưa có nhận xét</p>}
     {submission.comments.map(c => <article key={c.id}><b>{c.author}</b> <small>{date(c.created_at)}</small>
-      {editing === c.id ? <form onSubmit={e => { e.preventDefault(); save(async () => { await api(`comments/${c.id}/`, { submission: submission.id, content: value }, "PATCH"); edit(null); }); }}>
+      {editing === c.id ? <form onSubmit={e => { e.preventDefault(); save(async () => { if (!await write(c.id, value)) return false; edit(null); }); }}>
         <label>Chỉnh sửa nhận xét<textarea required maxLength={3000} value={value} onChange={e => setValue(e.target.value)} /></label>
         <button type="button" disabled={busy} onClick={() => edit(null)}>Hủy</button><button className="primary" disabled={busy || !value.trim()}>Lưu chỉnh sửa</button>
-      </form> : <><p className="preserve-lines">{c.content}</p>{teacher && c.author_id === userId && <div className="rowactions">
+      </form> : <><p className="preserve-lines">{c.content}</p>{(admin || (teacher && c.author_id === userId)) && <div className="rowactions">
         <button disabled={busy} onClick={() => { edit(c.id); setValue(c.content); }}>Sửa nhận xét</button>
-        <button className="danger" disabled={busy} onClick={() => { if (confirm("Bạn có chắc chắn xóa nhận xét này không?")) save(() => api(`comments/${c.id}/`, null, "DELETE")); }}>Xóa nhận xét</button>
+        <button className="danger" disabled={busy} onClick={() => { if (confirm("Bạn có chắc chắn xóa nhận xét này không?")) save(() => write(c.id, "", true)); }}>Xóa nhận xét</button>
       </div>}</>}
     </article>)}
-    {teacher && <form onSubmit={e => { e.preventDefault(); save(async () => { await api("comments/", { submission: submission.id, content: text }); setText(""); }); }}>
+    {(teacher || admin) && <form onSubmit={e => { e.preventDefault(); save(async () => { if (!await write(null, text)) return false; setText(""); }); }}>
       <label>Nhận xét mới<textarea required maxLength={3000} value={text} onChange={e => setText(e.target.value)} placeholder="Nhập nhận xét về bài làm của học viên…" /></label>
       <p className="muted">{text.length}/3000 ký tự</p><button className="primary" disabled={busy || !text.trim()}>{busy ? "Đang lưu…" : "Lưu nhận xét"}</button>
     </form>}
   </div>;
 }
 
-function CreateHomework({ close, done, notify }) {
+function CreateHomework({ close, done, notify, admin }) {
   const [classes, setClasses] = useState(null), [title, setTitle] = useState(""), [description, describe] = useState("");
   const [selected, select] = useState({}), [files, setFiles] = useState([]), [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false), [confirming, confirmCreate] = useState(false), [error, setError] = useState("");
-  useEffect(() => { api("homework/?options=1").then(d => setClasses(d.classes)).catch(e => setError(e.message)); }, []);
-  const chosen = (classes || []).filter(c => selected[c.id]);
+  const [teachers, setTeachers] = useState([]), [teacher, setTeacher] = useState(""), [reason, setReason] = useState("");
+  useEffect(() => { api("homework/?options=1").then(d => {
+    setClasses(d.classes);
+    if (admin) setTeachers(d.teachers);
+  }).catch(e => setError(e.message)); }, [admin]);
+  const availableClasses = (classes || []).filter(c => !admin || String(c.teacher_id) === teacher);
+  const chosen = availableClasses.filter(c => selected[c.id]);
   function update(id, key, value) { select(s => ({ ...s, [id]: { ...s[id], [key]: value } })); }
   function validate(e) {
     e.preventDefault(); const errs = {};
     if (!title.trim()) errs.title = "Tiêu đề bài tập không được để trống.";
+    if (admin && !teacher) errs.teacher = "Vui lòng chọn giáo viên phụ trách.";
     if (!chosen.length) errs.classes = "Vui lòng chọn ít nhất một lớp.";
     for (const c of chosen) {
       if (!selected[c.id].session) errs[`session${c.id}`] = `Vui lòng chọn buổi học cho lớp ${c.label}.`;
@@ -216,7 +235,7 @@ function CreateHomework({ close, done, notify }) {
     setBusy(true); setError("");
     try {
       const form = new FormData();
-      form.append("payload", JSON.stringify({ title, description, classes: chosen.map(c => ({ classroom: c.id, session: selected[c.id].session, deadline: new Date(selected[c.id].deadline).toISOString() })) }));
+      form.append("payload", JSON.stringify({ title, description, ...(admin ? { teacher, reason } : {}), classes: chosen.map(c => ({ classroom: c.id, session: selected[c.id].session, deadline: new Date(selected[c.id].deadline).toISOString() })) }));
       files.forEach(f => form.append("files", f)); await api("homework/", form);
       notify("Giao bài tập thành công."); await done();
     } catch (e) { setError(e.message); confirmCreate(false); }
@@ -228,14 +247,16 @@ function CreateHomework({ close, done, notify }) {
     {confirming ? <>
       <h3>{title}</h3><p className="preserve-lines">{description}</p><ul>{files.map((f, i) => <li key={i}>{f.name} · {size(f.size)}</li>)}</ul>
       {chosen.map(c => <article key={c.id}><b>{c.label}</b><p>{c.sessions.find(s => String(s.id) === String(selected[c.id].session))?.label} · Hạn nộp: {date(selected[c.id].deadline)}</p></article>)}
-      <div className="formfooter"><button disabled={busy} onClick={() => confirmCreate(false)}>Hủy</button><button className="primary" disabled={busy} onClick={save}>{busy ? "Đang giao bài…" : "Xác nhận giao bài"}</button></div>
+      {admin && <label>Lý do giao bài *<textarea maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>}
+      <div className="formfooter"><button disabled={busy} onClick={() => confirmCreate(false)}>Hủy</button><button className="primary" disabled={busy || (admin && !reason.trim())} onClick={save}>{busy ? "Đang giao bài…" : "Xác nhận giao bài"}</button></div>
     </> : <form onSubmit={validate} noValidate>
       <label>Tiêu đề bài tập<input maxLength={255} value={title} onChange={e => setTitle(e.target.value)} />{fieldError("title")}</label>
       <DescriptionEditor value={description} onChange={describe} />
       <label>Tệp đính kèm<input type="file" multiple accept={accept} onChange={e => { const added = Array.from(e.target.files); setFiles(prev => [...prev, ...added]); e.target.value = ""; }} /><small>PDF, DOCX, PNG, JPEG · Mỗi file tối đa 20 MB.</small></label>
       <ul className="homework-files">{files.map((f, i) => <li key={i}>{f.name} · {size(f.size)}<button type="button" onClick={() => setFiles(files.filter((_, j) => i !== j))}>Bỏ file</button></li>)}</ul>
+      {admin && <label>Giáo viên phụ trách<select value={teacher} onChange={e => { setTeacher(e.target.value); select({}); }}><option value="">Chọn giáo viên</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select>{fieldError("teacher")}</label>}
       <h3>Chọn lớp học</h3>{fieldError("classes")}
-      {classes === null ? <p>Đang tải lớp được phân công…</p> : !classes.length ? <p>Bạn chưa phụ trách lớp nào đang diễn ra.</p> : classes.map(c => <article key={c.id}>
+      {classes === null ? <p>Đang tải lớp được phân công…</p> : !availableClasses.length ? <p>{admin ? "Chọn giáo viên có lớp đang diễn ra." : "Bạn chưa phụ trách lớp nào đang diễn ra."}</p> : availableClasses.map(c => <article key={c.id}>
         <label className="checkrow"><input type="checkbox" checked={!!selected[c.id]} onChange={e => {
           if (e.target.checked) select(s => ({ ...s, [c.id]: {} }));
           else select(s => { const next = { ...s }; delete next[c.id]; return next; });

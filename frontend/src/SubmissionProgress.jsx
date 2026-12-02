@@ -16,7 +16,7 @@ function Icon({ name }) {
 }
 function same(left, right) { return String(left) === String(right); }
 
-export default function SubmissionProgress({ refresh, notify }) {
+export default function SubmissionProgress({ refresh, notify, listTools, updateAdminStatus }) {
   const [data, setData] = useState(null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [classroom, setClassroom] = useState(""), [session, setSession] = useState(""), [allocation, setAllocation] = useState("");
   const [query, setQuery] = useState(""), [status, setStatus] = useState(""), [filterOpen, showFilters] = useState(false);
@@ -68,7 +68,7 @@ export default function SubmissionProgress({ refresh, notify }) {
       <div><h3><i />{title}</h3><strong>{scopedRows.filter(r => r.status === raw).length}</strong></div><p>{note}</p>
     </div>)}</div>
     <div className="card progress-list">
-      <div className="progress-list-header"><h3>Danh sách học viên ({filtered.length})</h3><div className="progress-list-tools">
+      <div className="progress-list-header"><h3>Danh sách học viên ({filtered.length})</h3><div className="progress-list-tools">{listTools}
         <label className="progress-search"><span className="progress-sr-only">Tìm học viên</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm kiếm theo mã học viên, họ tên…" /><Icon name="search" /></label>
         <FilterButton open={filterOpen} onToggle={() => showFilters(v => !v)} controls="progress-status-filter" activeCount={status ? 1 : 0} />
       </div></div>
@@ -78,7 +78,7 @@ export default function SubmissionProgress({ refresh, notify }) {
           <td>{first + index + 1}</td><td><b>{row.student_code}</b></td><td>{row.student_name}</td>
           <td><span className={`progress-status ${statusTones[row.status] || "blue"}`}>{statusLabels[row.status] || row.status}</span></td>
           <td>{row.late_reason || "—"}</td><td>{row.change_reason || "—"}{row.evidence_url && <a className="progress-evidence-link" href={row.evidence_url}>Minh chứng</a>}</td>
-          <td>{row.can_update_submission ? <button className="progress-exception" onClick={() => setException(row)}>Cập nhật</button> : "—"}</td>
+          <td>{row.can_update_submission ? <button className="progress-exception" onClick={() => setException(row)}>Cập nhật</button> : updateAdminStatus && row.submission_id ? <button className="progress-exception" onClick={() => updateAdminStatus(row.submission_id, row.student_name)}>Cập nhật</button> : "—"}</td>
         </tr>)}</tbody>
       </table></div>
       {!visible.length && <p className="progress-empty" role="status">{loading ? "Đang tải dữ liệu…" : !classroom ? "Chưa có lớp học trong phạm vi quản lý." : !assignments.length ? "Buổi học này chưa có bài tập được giao." : "Không tìm thấy học viên phù hợp."}</p>}

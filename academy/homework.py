@@ -12,7 +12,8 @@ from django.http import Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .models import Assignment, Allocation, Attachment, Comment, Enrollment, Submission, Classroom, Session, SubmissionException, SubmissionUpdate
+from .admin_access import admin_change_reason, is_system_admin
+from .models import Account, Assignment, Allocation, Attachment, Comment, Enrollment, Submission, Classroom, Session, SubmissionException, SubmissionUpdate
 from .services import scoped, classes_for, validate_active_parents
 from .views import api, guard, denied, audit, data, form_for
 
@@ -134,20 +135,27 @@ def index(r):
     blocked = guard(r)
     if blocked is not None:
         return blocked
+    admin = is_system_admin(r.user)
     if r.method == "GET":
         if r.GET.get("options"):
-            if r.user.role != "GV":
+            if r.user.role != "GV" and not admin:
                 return denied()
             today = timezone.localdate()
             classes = classes_for(r.user).filter(
                 archived_at=None, start_date__lte=today, end_date__gte=today,
                 course__archived_at=None, course__deleted_at=None)
-            return JsonResponse({"classes": [
-                {"id": c.pk, "label": str(c), "sessions": [
+            result = {"classes": [
+                {"id": c.pk, "label": str(c), **({"teacher_id": c.teacher_id} if admin else {}), "sessions": [
                     {"id": s.pk, "label": f"Buổi {s.number} · {s.date:%d/%m/%Y}"}
                     for s in Session.objects.filter(classroom=c, cancelled=False,
                                                      date__lte=today).order_by("-date")
-                ]} for c in classes.order_by("code")]})
+                ]} for c in classes.order_by("code")]}
+            if admin:
+                result["teachers"] = [
+                    {"id": teacher.pk, "label": str(teacher)}
+                    for teacher in Account.objects.filter(role="GV", is_active=True, branch__is_active=True).order_by("username")
+                ]
+            return JsonResponse(result)
         allocations = visible_allocations(r.user)
         if r.user.role == "HV":
             rows = []
@@ -172,11 +180,17 @@ def index(r):
                              "allocations": [allocation_data(a) for a in allocations.filter(assignment=assignment)],
                              "files": files_for(assignment=assignment)})
         return JsonResponse({"rows": rows, "has_classes": classes_for(r.user).exists()})
-    if r.user.role != "GV":
+    if r.user.role != "GV" and not admin:
         return denied()
     payload = json.loads(r.POST.get("payload", "{}"))
     if not isinstance(payload, dict):
         raise ValidationError("Thông tin bài tập không hợp lệ.")
+    teacher = r.user
+    if admin:
+        reason = admin_change_reason(payload)
+        teacher = Account.objects.filter(pk=payload.get("teacher"), role="GV", is_active=True, branch__is_active=True).first()
+        if teacher is None:
+            raise ValidationError({"teacher": "Chọn giáo viên đang hoạt động."})
     title = payload.get("title", "")
     if not isinstance(title, str):
         raise ValidationError("Tiêu đề không hợp lệ.")
@@ -194,12 +208,12 @@ def index(r):
     saved = []
     try:
         with transaction.atomic():
-            assignment = Assignment.objects.create(title=title, description=payload.get("description", ""), teacher=r.user)
+            assignment = Assignment.objects.create(title=title, description=payload.get("description", ""), teacher=teacher)
             seen = set()
             for row in rows:
                 if not isinstance(row, dict):
                     raise ValidationError("Thông tin lớp không hợp lệ.")
-                c = classes_for(r.user).filter(pk=row.get("classroom"), archived_at=None,
+                c = classes_for(teacher).filter(pk=row.get("classroom"), archived_at=None,
                     start_date__lte=timezone.localdate(), end_date__gte=timezone.localdate()).first()
                 if not c or c.pk in seen:
                     raise ValidationError("Lớp đã kết thúc, chưa bắt đầu, bị trùng hoặc không thuộc phân công.")
@@ -211,7 +225,8 @@ def index(r):
                 validate_active_parents(allocation)
                 allocation.save()
             save_files(files, saved, assignment=assignment)
-            audit(r.user, "assign_homework", assignment, {"classes": list(seen)})
+            audit(r.user, "assign_homework", assignment, {"title": assignment.title, "classes": list(seen),
+                **({"reason": reason, "teacher": str(teacher)} if admin else {})})
     except Exception:
         cleanup_files(saved)
         raise
@@ -265,26 +280,35 @@ def assignment_editor(r, pk):
     blocked = guard(r)
     if blocked is not None:
         return blocked
-    if r.user.role != "GV":
+    admin = is_system_admin(r.user)
+    if r.user.role != "GV" and not admin:
         return denied()
-    assignment = Assignment.objects.filter(pk=pk, teacher=r.user, deleted_at=None).first()
+    assignments = Assignment.objects.filter(pk=pk, deleted_at=None)
+    if not admin:
+        assignments = assignments.filter(teacher=r.user)
+    assignment = assignments.first()
     if not assignment:
         raise Http404
     allocations = list(Allocation.objects.filter(assignment=assignment, deleted_at=None).select_related("assignment__teacher", "classroom__course", "session"))
-    if any(a.classroom.teacher_id != r.user.pk for a in allocations):
+    if not admin and any(a.classroom.teacher_id != r.user.pk for a in allocations):
         return denied()
     if r.method == "GET":
         return JsonResponse({"id": assignment.pk, "title": assignment.title,
             "description": assignment.description, "edited": assignment.edited,
             "files": files_for(assignment=assignment), "allocations": [allocation_data(a) for a in allocations]})
     if r.method == "DELETE":
-        assignment.deleted_at = timezone.now()
-        assignment.save(update_fields=["deleted_at"])
-        audit(r.user, "delete", assignment)
+        reason = admin_change_reason(data(r)) if admin else ""
+        with transaction.atomic():
+            assignment.deleted_at = timezone.now()
+            assignment.save(update_fields=["deleted_at"])
+            audit(r.user, "delete", assignment, {"reason": reason, "title": assignment.title} if admin else None)
         return JsonResponse({"ok": True})
     payload = json.loads(r.POST.get("payload", "{}"))
     if not isinstance(payload, dict):
         raise ValidationError("Nội dung chỉnh sửa không hợp lệ.")
+    reason = admin_change_reason(payload) if admin else ""
+    before = {"Tiêu đề": assignment.title, "Mô tả": assignment.description,
+              **{f"Hạn nộp · {allocation.classroom.code}": allocation.deadline.isoformat() for allocation in allocations}}
     title, description = payload.get("title", ""), payload.get("description", "")
     if not isinstance(title, str) or not title.strip() or len(title) > 255:
         raise ValidationError({"title": "Tiêu đề bắt buộc, tối đa 255 ký tự."})
@@ -335,7 +359,10 @@ def assignment_editor(r, pk):
                 storage, name = file.file.storage, file.file.name
                 file.delete()
                 transaction.on_commit(lambda storage=storage, name=name: storage.delete(name))
-            audit(r.user, "edit_homework", assignment, {"allocations": sorted(seen), "removed_files": remove_ids})
+            audit(r.user, "edit_homework", assignment, {"allocations": sorted(seen), "removed_files": remove_ids,
+                "before": before, "after": {"Tiêu đề": assignment.title, "Mô tả": assignment.description,
+                    **{f"Hạn nộp · {allocation.classroom.code}": deadline.isoformat() for allocation, deadline in updates}},
+                **({"reason": reason} if admin else {})})
     except Exception:
         cleanup_files(saved)
         raise

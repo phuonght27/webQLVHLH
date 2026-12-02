@@ -4,7 +4,8 @@ import { api } from "./api";
 const skills = ["listening", "speaking", "reading", "writing"];
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export default function GradeSingleAdd({ notify, done }) {
+export default function GradeSingleAdd({ notify, done, admin = false }) {
+  const [reason, setReason] = useState("");
   const [classes, setClasses] = useState([]);
   const [members, setMembers] = useState([]);
   const [classroom, setClassroom] = useState("");
@@ -51,7 +52,7 @@ export default function GradeSingleAdd({ notify, done }) {
     if ((student.used_exam_types || []).includes(Number(examType))) { setError("Học viên đã có điểm cho loại bài kiểm tra này."); return; }
     setBusy(true);
     try {
-      await api("grades/", { enrollment: student.enrollment, exam_type: Number(examType), ...scores, exam_date: today(), note: "" }, "POST");
+      await api(admin ? "super-admin/grades/" : "grades/", { ...(admin ? { reason } : {}), enrollment: student.enrollment, exam_type: Number(examType), ...scores, exam_date: today(), note: "" }, "POST");
       notify("Đã thêm điểm thành công.");
       done();
     } catch (e) { setError(e.message); }
@@ -97,6 +98,7 @@ export default function GradeSingleAdd({ notify, done }) {
         <input type="number" min="0" max="10" step="0.5" required placeholder="Nhập điểm" value={scores[k] ?? ""} onChange={e => setScores(p => ({ ...p, [k]: e.target.value }))} />
       </label>)}
     </div>
-    <div className="grade-single-footer"><button className="primary" disabled={busy || !student || !examType || !valid}>{busy ? "Đang lưu…" : "Lưu điểm"}</button></div>
+    {admin && <label>Lý do nhập điểm *<textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>}
+    <div className="grade-single-footer"><button className="primary" disabled={busy || !student || !examType || !valid || (admin && !reason.trim())}>{busy ? "Đang lưu…" : "Lưu điểm"}</button></div>
   </form>;
 }

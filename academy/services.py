@@ -86,7 +86,11 @@ def classes_for(user):
 def scoped(model, user):
     q = model.objects.all()
     if user.role == "SA":
-        return q.filter(submitted_at__isnull=False) if model == Submission else q
+        if model == Submission:
+            return q.filter(submitted_at__isnull=False)
+        if model in (Comment, SubmissionException):
+            return q.filter(submission__submitted_at__isnull=False)
+        return q
     if model in (Account, Room):
         q = q.filter(branch_id=user.branch_id)
     if model == Account:
