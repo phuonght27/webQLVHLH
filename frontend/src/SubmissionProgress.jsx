@@ -3,6 +3,7 @@ import { api } from "./api";
 import "./submission-progress.css";
 import SubmissionUpdateForm from "./SubmissionUpdateForm";
 import FilterButton from "./FilterButton";
+import AdminSearch from "./AdminSearch";
 
 const statusLabels = { "Đã nộp": "Đúng hạn", "Nộp muộn": "Nộp muộn", "Quá hạn": "Thiếu bài", "Không hợp lệ": "Không hợp lệ", "Chưa nộp": "Chưa nộp" };
 const statusTones = { "Đã nộp": "green", "Nộp muộn": "orange", "Quá hạn": "red", "Không hợp lệ": "purple", "Chưa nộp": "blue" };
@@ -17,6 +18,7 @@ function Icon({ name }) {
 function same(left, right) { return String(left) === String(right); }
 
 export default function SubmissionProgress({ refresh, notify, listTools, updateAdminStatus }) {
+  const [searchDraft, setSearchDraft] = useState("");
   const [data, setData] = useState(null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [classroom, setClassroom] = useState(""), [session, setSession] = useState(""), [allocation, setAllocation] = useState("");
   const [query, setQuery] = useState(""), [status, setStatus] = useState(""), [filterOpen, showFilters] = useState(false);
@@ -69,10 +71,12 @@ export default function SubmissionProgress({ refresh, notify, listTools, updateA
     </div>)}</div>
     <div className="card progress-list">
       <div className="progress-list-header"><h3>Danh sách học viên ({filtered.length})</h3><div className="progress-list-tools">{listTools}
-        <label className="progress-search"><span className="progress-sr-only">Tìm học viên</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm kiếm theo mã học viên, họ tên…" /><Icon name="search" /></label>
+        {updateAdminStatus ? <AdminSearch label="Tìm học viên" placeholder="Mã học viên hoặc họ tên…"
+          value={searchDraft} onChange={setSearchDraft} onSearch={value => { setQuery(value); setPage(1); }} /> :
+          <label className="progress-search"><span className="progress-sr-only">Tìm học viên</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm kiếm theo mã học viên, họ tên…" /><Icon name="search" /></label>}
         <FilterButton open={filterOpen} onToggle={() => showFilters(v => !v)} controls="progress-status-filter" activeCount={status ? 1 : 0} />
       </div></div>
-      {filterOpen && <div id="progress-status-filter" role="region" aria-label="Bộ lọc" className="progress-filter-panel filter-panel"><label>Trạng thái nộp bài<select aria-label="Lọc trạng thái nộp bài" value={status} onChange={e => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([raw, label]) => <option key={raw} value={raw}>{label}</option>)}</select></label><button type="button" className="danger" onClick={() => { setStatus(""); setQuery(""); }}>Xóa bộ lọc</button></div>}
+      {filterOpen && <div id="progress-status-filter" role="region" aria-label="Bộ lọc" className="progress-filter-panel filter-panel"><label>Trạng thái nộp bài<select aria-label="Lọc trạng thái nộp bài" value={status} onChange={e => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([raw, label]) => <option key={raw} value={raw}>{label}</option>)}</select></label><button type="button" className="danger" onClick={() => { setStatus(""); setQuery(""); setSearchDraft(""); }}>Xóa bộ lọc</button></div>}
       <div className="progress-table-wrap"><table className="progress-table"><thead><tr>{["STT", "Mã học viên", "Họ tên", "Trạng thái nộp bài", "Lý do nộp muộn", "Lý do thay đổi trạng thái", "Cập nhật ngoại lệ"].map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{visible.map((row, index) => <tr key={`${row.allocation_id}-${row.student_id}`} className={exception?.allocation_id === row.allocation_id && exception?.student_id === row.student_id ? "progress-editing-row" : ""}>
           <td>{first + index + 1}</td><td><b>{row.student_code}</b></td><td>{row.student_name}</td>

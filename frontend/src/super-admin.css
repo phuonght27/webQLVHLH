@@ -97,7 +97,6 @@
 
 .sa-app .sa-list-search { flex: 1 1 270px; }
 
-.sa-app .sa-list-search > input,
 .sa-app .sa-list-search > form {
   flex: 1 1 0;
   min-width: 0;
@@ -106,7 +105,25 @@
 
 .sa-app .sa-list-actions { flex-wrap: wrap; }
 .sa-app .sa-tools { flex-wrap: wrap; margin-bottom: 14px; }
-.sa-app .sa-tools > label { flex: 0 1 360px; min-width: 0; margin: 0; }
+.sa-app .sa-tools > .sa-search-form { flex: 0 1 420px; }
+.sa-app :is(.progress-list-tools, .filter-search-tools) > .sa-search-form { flex: 1 1 250px; }
+
+.sa-app .sa-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.sa-app .cm-member-picker > .sa-search-form { overflow: visible; }
+
+.sa-app .sa-search-form > button {
+  flex-shrink: 0;
+  height: var(--sa-control-height);
+  padding: 0 12px;
+  white-space: nowrap;
+}
 
 .sa-app :is(.sa-list-toolbar, .sa-tools) button,
 .sa-app .sa-history-trigger {
@@ -119,7 +136,7 @@
 }
 
 .sa-app .sa-list-search input[type="search"],
-.sa-app .sa-tools input {
+.sa-app .sa-search-form > input {
   height: var(--sa-control-height);
   min-width: 0;
   width: 100%;

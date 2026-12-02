@@ -1,5 +1,6 @@
 import ActionMenu from "./ActionMenu";
 import FilterButton from "./FilterButton";
+import AdminSearch from "./AdminSearch";
 import React, { useEffect, useState } from "react";
 import { api } from "./api";
 import "./homework.css";
@@ -143,6 +144,7 @@ function StudentSubmission({ detail, reload, notify }) {
 
 function TeacherSubmissions({ detail, teacher, admin, updateAdminStatus, userId, reload, notify }) {
   const [view, setView] = useState(null), [q, search] = useState("");
+  const [searchDraft, setSearchDraft] = useState("");
   const [updating, update] = useState(null), [file, chooseFile] = useState(null);
   const [status, filter] = useState(""), [page, paginate] = useState(1);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -151,7 +153,9 @@ function TeacherSubmissions({ detail, teacher, admin, updateAdminStatus, userId,
   useEffect(() => paginate(1), [q, status]);
   const selected = detail.students.find(s => s.id && s.id === view);
   return <section className="card homework-card"><div className="cardhead"><h3>Bài nộp của học viên</h3><span className="badge">{detail.students.filter(s => s.submitted_at).length}/{detail.students.length} đã nộp</span></div>
-    <div className="filter-search-tools"><FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls="submission-list-filter-panel" activeCount={status ? 1 : 0} /><label>Tìm học viên<input value={q} onChange={e => search(e.target.value)} placeholder="Họ tên hoặc mã học viên" /></label></div>
+    <div className="filter-search-tools"><FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls="submission-list-filter-panel" activeCount={status ? 1 : 0} />{admin ? <AdminSearch label="Tìm học viên" placeholder="Họ tên hoặc mã học viên"
+      value={searchDraft} onChange={setSearchDraft} onSearch={value => { search(value); paginate(1); }} /> :
+      <label>Tìm học viên<input value={q} onChange={e => search(e.target.value)} placeholder="Họ tên hoặc mã học viên" /></label>}</div>
     {filterOpen && <div id="submission-list-filter-panel" role="region" aria-label="Bộ lọc" className="filter-panel"><label>Trạng thái bài nộp<select aria-label="Lọc bài nộp" value={status} onChange={e => filter(e.target.value)}><option value="">Tất cả trạng thái</option>{["Chưa nộp","Quá hạn","Đã nộp","Nộp muộn","Không hợp lệ"].map(s => <option key={s} value={s}>{s === "Quá hạn" ? "Thiếu bài" : s}</option>)}</select></label><button type="button" className="danger" onClick={() => filter("")}>Xóa bộ lọc</button></div>}
     <div className="tablewrap"><table><thead><tr><th>Học viên</th><th>Tệp bài làm</th><th>Trạng thái</th><th>Thời gian nộp</th><th>Nhận xét</th><th>Thao tác</th></tr></thead><tbody>
       {filtered.slice((current - 1) * 10, current * 10).map(s => <tr key={s.enrollment}>

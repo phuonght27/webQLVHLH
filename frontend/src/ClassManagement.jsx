@@ -1,6 +1,7 @@
 import ActionMenu from "./ActionMenu";
 import CourseSelect from "./CourseSelect";
 import FilterButton from "./FilterButton";
+import AdminSearch from "./AdminSearch";
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import "./class-management.css";
@@ -181,6 +182,7 @@ function ManagementEditor({ kind, spec, options, admin, close, saved }) {
   const [values, setValues] = useState(() => ({ ...(current || {}), manager: admin ? current?.manager : options.manager?.id, students: [], days: current?.days || [] }));
   const [errors, setErrors] = useState({}), [error, setError] = useState(""), [busy, setBusy] = useState(false), [confirming, confirmSave] = useState(false);
   const [studentQuery, searchStudents] = useState("");
+  const [studentSearchDraft, setStudentSearchDraft] = useState("");
   const title = replacing ? "Thay học viên" : members ? "Thêm học viên vào lớp" : `${current ? "Chỉnh sửa" : "Tạo"} ${singular[kind]}`;
   function update(key, value) {
     setValues(p => ({ ...p, [key]: value,
@@ -198,7 +200,9 @@ function ManagementEditor({ kind, spec, options, admin, close, saved }) {
   const required = (key, label, child) => <label className="cm-field"><span>{label} <em>*</em></span>{React.cloneElement(child, { "aria-label": label })}{errors[key] && <span className="cm-field-error">{errors[key]}</span>}</label>;
   const readonly = (label, value) => <label className="cm-field">{label}<input aria-label={label} disabled readOnly value={value || ""} /></label>;
   function selectStudents() {
-    return <div className="cm-member-picker"><label>Tìm học viên<input value={studentQuery} onChange={e => searchStudents(e.target.value)} placeholder="Mã học viên, họ tên…" /></label><div>{students.map(s => <label className="checkrow" key={s.id}><input type={replacing ? "radio" : "checkbox"} name={replacing ? "replacement" : undefined} checked={values.students.includes(s.id)} onChange={e => update("students", replacing ? [s.id] : e.target.checked ? [...values.students, s.id] : values.students.filter(id => id !== s.id))} />{s.code} · {s.name}</label>)}{!students.length && <p className="cm-muted">Không có học viên phù hợp trong phạm vi quản lý.</p>}</div><small>{values.students.length} học viên đã chọn</small>{errors.students && <span className="cm-field-error">{errors.students}</span>}</div>;
+    return <div className="cm-member-picker">{admin ? <AdminSearch embedded label="Tìm học viên" placeholder="Mã học viên, họ tên…"
+      value={studentSearchDraft} onChange={setStudentSearchDraft} onSearch={searchStudents} /> :
+      <label>Tìm học viên<input value={studentQuery} onChange={e => searchStudents(e.target.value)} placeholder="Mã học viên, họ tên…" /></label>}<div>{students.map(s => <label className="checkrow" key={s.id}><input type={replacing ? "radio" : "checkbox"} name={replacing ? "replacement" : undefined} checked={values.students.includes(s.id)} onChange={e => update("students", replacing ? [s.id] : e.target.checked ? [...values.students, s.id] : values.students.filter(id => id !== s.id))} />{s.code} · {s.name}</label>)}{!students.length && <p className="cm-muted">Không có học viên phù hợp trong phạm vi quản lý.</p>}</div><small>{values.students.length} học viên đã chọn</small>{errors.students && <span className="cm-field-error">{errors.students}</span>}</div>;
   }
   function validate(e) {
     e.preventDefault(); const err = {};
