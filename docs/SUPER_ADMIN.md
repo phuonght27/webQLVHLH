@@ -14,11 +14,12 @@ Không tạo tài khoản có mật khẩu cố định bằng migration. Sau kh
 
 Terminal hỏi mật khẩu và xác nhận; ký tự không hiện khi gõ. Lệnh chỉ tạo tài khoản mới và từ chối email đã tồn tại. Không tự động nâng quyền tài khoản cũ. Không gửi mật khẩu vào chat, không đưa database hay file thông tin đăng nhập vào GitHub. Lệnh `createsuperuser` mặc định của Django không thay thế lệnh này vì vai trò nghiệp vụ phải là SA.
 
-Tài khoản tạo qua màn Super Admin phải đổi mật khẩu ban đầu khi đăng nhập. Đặt lại mật khẩu cũng buộc đổi lại; mật khẩu được băm và không xuất hiện trong nhật ký hoặc phản hồi danh sách.
+Tài khoản Super Admin vào thẳng trang chủ sau khi đăng nhập. Các vai trò khác vẫn đổi mật khẩu lần đầu khi tạo hoặc đặt lại mật khẩu. Mật khẩu được băm và không xuất hiện trong nhật ký hoặc phản hồi danh sách.
 
 ## Chức năng
 
-- Tổng quan: số lượng dữ liệu của 17 nhóm quản lý; bấm để mở danh sách.
+- Trang chủ: banner và số liệu theo giao diện chung, tổng hợp trên toàn hệ thống.
+- Lịch sử thay đổi: nút ở danh sách từng chức năng mở nhật ký tương ứng. Khi Super Admin cập nhật dữ liệu, hệ thống yêu cầu lý do; tạo tài khoản mới vẫn được ghi nhật ký và không yêu cầu lý do.
 - Tài khoản/chi nhánh: tạo, sửa, khóa/mở, phân vai trò; bảo vệ Super Admin hoạt động cuối cùng. Không đổi vai trò/chi nhánh của tài khoản đã có quan hệ nghiệp vụ gây sai lịch sử.
 - Danh mục: khóa, ca, phòng, loại kiểm tra, tiêu chí học lại.
 - Lớp: tạo/sửa, phân công, thành viên, lịch, buổi; thêm lịch sinh các buổi và kiểm tra trùng phòng/giáo viên/lớp. Mã lớp được cấp theo bộ đếm hiện có, kiểm tra cả mã nhập cũ.

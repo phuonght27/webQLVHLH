@@ -5,7 +5,8 @@ import "./grade-entry.css";
 const SKILLS = ["listening", "speaking", "reading", "writing"];
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export default function GradeEntry({ notify, done }) {
+export default function GradeEntry({ notify, done, admin = false }) {
+  const [reason, setReason] = useState("");
   const [options, setOptions] = useState({ classes: [], exam_types: [], members: [] });
   const [classroom, setClassroom] = useState("");
   const [examType, setExamType] = useState("");
@@ -57,7 +58,7 @@ export default function GradeEntry({ notify, done }) {
     if (!window.confirm(`Lưu điểm cho ${rows.length} học viên?`)) return;
     setBusy(true);
     try {
-      await api("bulk/grades/", { rows: rows.map(m => ({
+      await api(admin ? "super-admin/grades/bulk/" : "bulk/grades/", { ...(admin ? { reason } : {}), rows: rows.map(m => ({
         enrollment: m.enrollment, exam_type: examType,
         ...Object.fromEntries(SKILLS.map(k => [k, scores[m.enrollment][k]])),
         exam_date: today(), note: "",
@@ -87,6 +88,7 @@ export default function GradeEntry({ notify, done }) {
         </label>
       </div>
       {classroom && examType && <p className="grade-entry-note">Tổng số: {options.members.length} học viên · Đã có điểm: {completedCount} · Cần nhập: {availableMembers.length}</p>}
+      {admin && <label>Lý do nhập điểm *<textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>}
       <div className="grade-entry-scroll">
         <table>
           <thead>

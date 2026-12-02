@@ -14,3 +14,15 @@
 }
 
 .sa-app .sidebar-nav .sidebar-menu-group { margin-bottom: 4px; }
+
+.sa-history-trigger {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.sa-audit-detail {
+  max-width: 32rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -371,7 +371,9 @@ function toggleMenu(title) {
       />
     );
 
-  if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout} />;
+  if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout}
+    renderHome={adminRun => <Dashboard run={adminRun} user={user} />}
+    renderRecords={props => <Records key={props.kind} {...props} />} />;
 
   const visibleMenus = roleMenus
     .filter(menu => menu.roles.includes(user.role))
@@ -1378,7 +1380,8 @@ function GradeDetail({ data, onBack }) {
   );
 }
 
-function Records({ kind, user, run, notify, refresh, reload, open }) {
+function Records({ kind, user, run, notify, refresh, reload, open, listTools }) {
+  const admin = user.role === "SA";
   const [result, D] = useState(null),
     [q, Q] = useState(""),
     [query, SQ] = useState(""),
@@ -1403,6 +1406,12 @@ function Records({ kind, user, run, notify, refresh, reload, open }) {
     return () => { current = false; };
   }, [kind, query, page, archived, refresh, status, JSON.stringify(filters)]);
   async function act(id, action) {
+    if (admin) {
+      const selected = result.rows.find(row => row.id === id);
+      const enabled = selected?.values.includes("Active");
+      open({ type: action === "toggle" && !enabled ? "restore" : "archive", id, label: selected?.values[0] });
+      return;
+    }
     if (branchClassManagement) {
       const selected = result.rows.find(row => row.id === id);
       setClassAction({ id, action, code: selected?.values[0] || id });
@@ -1500,7 +1509,7 @@ if (kind === "grades" && detail?.gradePage) {
               <button className="primary" type="submit">Tìm kiếm</button>
             </form>
           </div>
-          {result.can_write && <div className="grade-management-buttons"><button className="primary" type="button" onClick={() => open({type:"grade-entry"})}>Nhập điểm</button><button className="primary" type="button" onClick={() => open({type:"grade-single-add"})}>＋ Thêm điểm</button></div>}
+          {result.can_write && <div className="grade-management-buttons">{listTools}<button className="primary" type="button" onClick={() => open({type:"grade-entry"})}>Nhập điểm</button><button className="primary" type="button" onClick={() => open({type:"grade-single-add"})}>＋ Thêm điểm</button></div>}
         </div>
       ) : accountMode ? (
         <div className="account-management-toolbar">
@@ -1511,7 +1520,7 @@ if (kind === "grades" && detail?.gradePage) {
               <button className="primary" type="submit">Tìm kiếm</button>
             </form>
           </div>
-          <div className="account-management-buttons">
+          <div className="account-management-buttons">{listTools}
             <button type="button" onClick={exportRows}>⇩ &nbsp; Xuất CSV</button>
             {result.can_write && <button type="button" className="primary" onClick={() => open({type:"edit",kind})}>♙ &nbsp; Thêm tài khoản</button>}
             {result.bulk_roles?.length > 0 && <button type="button" className="primary" onClick={() => open({type:"bulk", kind, roles: result.bulk_roles})}>♙ &nbsp; Tạo hàng loạt</button>}
@@ -1776,6 +1785,10 @@ if (kind === "grades" && detail?.gradePage) {
               ×
             </button>
             <h2>Thông tin chi tiết</h2>
+            {admin && accountMode && <div className="rowactions">
+              <button type="button" onClick={() => { const id = detail.id; DE(null); open({ type: "edit", id }); }}>Chỉnh sửa</button>
+              <button type="button" onClick={() => { const id = detail.id; DE(null); open({ type: "password", id }); }}>Đặt lại mật khẩu</button>
+            </div>}
             <p className="muted">ID dữ liệu: {detail.id} (dùng khi nhập CSV)</p>
             <dl>
               {result.columns.map((c, i) => (

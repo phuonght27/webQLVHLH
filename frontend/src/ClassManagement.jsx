@@ -14,18 +14,20 @@ const displayDate = value => value ? value.split("-").reverse().join("/") : "—
 function Modal({ title, close, children }) {
   return <div className="overlay cm-overlay"><section className="modal cm-modal" role="dialog" aria-modal="true" aria-label={title}><button type="button" className="close" aria-label="Đóng" onClick={close}>×</button><h2>{title}</h2>{children}</section></div>;
 }
-export function Confirmation({ title, message, confirm, cancel, busy }) {
-  return <div className="overlay cm-confirm-overlay"><section className="modal cm-confirm" role="dialog" aria-modal="true" aria-label={title}><h2>{title}</h2><p>{message}</p><div className="cm-footer"><button type="button" disabled={busy} onClick={cancel}>Hủy</button><button type="button" className="primary" disabled={busy} onClick={confirm}>{busy ? "Đang lưu…" : "Xác nhận"}</button></div></section></div>;
+export function Confirmation({ title, message, confirm, cancel, busy, requireReason = false }) {
+  const [reason, setReason] = useState("");
+  return <div className="overlay cm-confirm-overlay"><section className="modal cm-confirm" role="dialog" aria-modal="true" aria-label={title}><h2>{title}</h2><p>{message}</p>{requireReason && <label>Lý do thay đổi *<textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>}<div className="cm-footer"><button type="button" disabled={busy} onClick={cancel}>Hủy</button><button type="button" className="primary" disabled={busy || (requireReason && !reason.trim())} onClick={requireReason ? () => confirm(reason.trim()) : confirm}>{busy ? "Đang lưu…" : "Xác nhận"}</button></div></section></div>;
 }
 
-export default function ClassManagement({ kind, user, notify }) {
+export default function ClassManagement({ kind, user, notify, listTools }) {
   const [rows, setRows] = useState(null), [options, setOptions] = useState(null), [error, setError] = useState("");
   const [query, setQuery] = useState(""), [search, setSearch] = useState(""), [archived, setArchived] = useState(false);
   const [pendingFilters, changeFilters] = useState({}), [filters, applyFilters] = useState({});
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1), [detail, setDetail] = useState(null), [editor, edit] = useState(null), [action, setAction] = useState(null), [busy, setBusy] = useState(false), [history, showHistory] = useState(false);
   const request = useRef(0);
-  const catalogue = ["courses", "shifts"].includes(kind), canWrite = !catalogue || user.role === "QLCN";
+  const admin = user.role === "SA";
+  const catalogue = ["courses", "shifts"].includes(kind), canWrite = !catalogue || user.role === "QLCN" || admin;
   async function load() {
     const id = ++request.current;
     try {
@@ -46,6 +48,7 @@ export default function ClassManagement({ kind, user, notify }) {
     return text.join(" ").toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi"))
       && (!filters.course || equal(row.course_id ?? row.course, filters.course))
       && (!filters.status || row.status === filters.status)
+      && (!admin || !filters.branch || equal(row.branch_id, filters.branch))
       && (!filters.room || equal(row.room_id, filters.room))
       && (!filters.shift || equal(row.shift_id, filters.shift));
   });
@@ -57,10 +60,11 @@ export default function ClassManagement({ kind, user, notify }) {
       edit({ type: "edit", row: value || null });
     } catch (e) { setError(e.message); }
   }
-  async function perform() {
+  async function perform(reason) {
     setBusy(true); setError("");
     try {
-      await api(action.endpoint || endpoint(action.kind || kind, action.id), action.action ? { _action: action.action } : null, action.action ? "PATCH" : "DELETE");
+      const payload = action.action ? { _action: action.action } : null;
+      await api(action.endpoint || endpoint(action.kind || kind, action.id), admin ? { ...payload, reason } : payload, action.action ? "PATCH" : "DELETE");
       const courseMessages = {
         archive: "Lưu trữ khóa học thành công",
         restore: "Khôi phục khóa học thành công",
@@ -99,11 +103,11 @@ export default function ClassManagement({ kind, user, notify }) {
     return <ActionMenu>
       {kind === "classes" && <button onClick={async () => { try { setDetail(await api(endpoint("classes", row.id))); showHistory(false); } catch (e) { setError(e.message); } }}>◉ Xem chi tiết</button>}
       {!archived && kind !== "shifts" && <button disabled={kind === "classes" && row.status === "Đã kết thúc"} onClick={() => openEditor(row)}>{kind === "schedules" ? "✎ Chỉnh sửa lịch học" : "✎ Chỉnh sửa"}</button>}
-      {kind === "schedules" && user.role === "QLLH" && row.can_delete && <button className="danger" onClick={() => setAction({
+      {kind === "schedules" && (user.role === "QLLH" || admin) && row.can_delete && <button className="danger" onClick={() => setAction({
         id: row.id, hardDelete: true, endpoint: `class-management/sessions/${row.id}/`,
         message: `Xóa vĩnh viễn Buổi ${row.number} · ${row.classroom} · ${displayDate(row.date)}? Chỉ buổi được chọn bị xóa. Thao tác này không thể khôi phục.`,
       })}>Xóa buổi học</button>}
-      {kind === "classes" && user.role === "QLLH" && row.can_hard_delete && <button className="danger" onClick={() => setAction({
+      {kind === "classes" && (user.role === "QLLH" || admin) && row.can_hard_delete && <button className="danger" onClick={() => setAction({
         id: row.id, hardDelete: true,
         message: `Xóa vĩnh viễn lớp ${row.code}? Lớp chưa có lịch học hoặc dữ liệu học tập. Danh sách tham gia lớp sẽ bị xóa, tài khoản học viên được giữ nguyên. Thao tác này không thể khôi phục.`,
       })}>Xóa</button>}
@@ -141,14 +145,14 @@ export default function ClassManagement({ kind, user, notify }) {
       <div className="card cm-detail"><dl>{[["Mã lớp", detail.code], ["Tên khóa học", detail.course_name], ["Ngày bắt đầu", displayDate(detail.start_date)], ["Ngày kết thúc", displayDate(detail.end_date)], ["Giáo viên phụ trách", `${detail.teacher_code} · ${detail.teacher_name}`], ["QLLH phụ trách", `${detail.manager_code} · ${detail.manager_name}`]].map(([key, value]) => <React.Fragment key={key}><dt>{key}</dt><dd>{value}</dd></React.Fragment>)}</dl></div>
       <div className="card cm-list"><div className="cm-list-head"><h3>Danh sách học viên ({detail.members.filter(m => !m.left).length})</h3><button className="primary" disabled={detail.archived || detail.status === "Đã kết thúc"} onClick={() => edit({ type: "members", row: detail })}>＋ Thêm học viên</button></div>
         <label className="checkrow"><input type="checkbox" checked={history} onChange={e => showHistory(e.target.checked)} />Hiện lịch sử học viên đã rời lớp</label>
-        <div className="tablewrap"><table className="compact-stt-table"><thead><tr><th>STT</th><th>Mã học viên</th><th>Tên học viên</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{detail.members.filter(m => history || !m.left).map((member, index) => <tr key={member.id}><td>{index + 1}</td><td>{member.code}</td><td>{member.name}</td><td>{member.left ? "Đã rời lớp" : "Đang học"}</td><td>{!member.left && <button className="danger" disabled={detail.archived || detail.status === "Đã kết thúc"} onClick={() => setAction({ kind: "enrollments", id: member.id, message: `Xóa ${member.name} khỏi danh sách đang học? Lịch sử bài nộp và điểm vẫn được giữ.` })}>Xóa khỏi lớp</button>}</td></tr>)}</tbody></table></div>
+        <div className="tablewrap"><table className="compact-stt-table"><thead><tr><th>STT</th><th>Mã học viên</th><th>Tên học viên</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{detail.members.filter(m => history || !m.left).map((member, index) => <tr key={member.id}><td>{index + 1}</td><td>{member.code}</td><td>{member.name}</td><td>{member.left ? "Đã rời lớp" : "Đang học"}</td><td>{!member.left && <button className="danger" disabled={detail.archived || detail.status === "Đã kết thúc"} onClick={() => setAction({ kind: "enrollments", id: member.id, message: `Xóa ${member.name} khỏi danh sách đang học? Lịch sử bài nộp và điểm vẫn được giữ.` })}>Xóa khỏi lớp</button>}{admin && !member.left && <button type="button" disabled={detail.archived || detail.status === "Đã kết thúc"} onClick={() => edit({ type: "replace", row: detail, member })}>Thay học viên</button>}</td></tr>)}</tbody></table></div>
       </div>
     </> : <>
       <h2>{titles[kind]}</h2>
       <div className="cm-toolbar"><div className="filter-search-tools">{!catalogue && <FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls="class-management-filter-panel" activeCount={Object.values(filters).filter(Boolean).length} />}<form onSubmit={e => { e.preventDefault(); setSearch(query.trim()); }}><input aria-label="Từ khóa tìm kiếm" value={query} onChange={e => setQuery(e.target.value)} placeholder={catalogue ? "⌕  Nhập từ khóa tìm kiếm..." : "⌕  Nhập mã lớp, khóa học hoặc giáo viên..."} /><button className="primary">Tìm</button></form></div>
-        <div>{canWrite && !archived && <button className="primary" disabled={!options} onClick={() => openEditor(null)}>＋ Tạo {singular[kind]}</button>}<button className={archived ? "primary" : ""} onClick={() => { setRows(null); setArchived(!archived); }} aria-pressed={archived}>♧ {archived && kind === "courses" ? "Danh sách khóa học" : archived ? "Đang lưu trữ" : "Lưu trữ"}</button></div>
+        <div>{listTools}{canWrite && !archived && <button className="primary" disabled={!options} onClick={() => openEditor(null)}>＋ Tạo {singular[kind]}</button>}<button className={archived ? "primary" : ""} onClick={() => { setRows(null); setArchived(!archived); }} aria-pressed={archived}>♧ {archived && kind === "courses" ? "Danh sách khóa học" : archived ? "Đang lưu trữ" : "Lưu trữ"}</button></div>
       </div>
-      {!catalogue && filterOpen && <div id="class-management-filter-panel" role="region" aria-label="Bộ lọc" className="card cm-filters filter-panel"><label>Khóa học<select aria-label="Lọc khóa học" value={pendingFilters.course || ""} onChange={e => chooseFilter("course", e.target.value)}><option value="">Tất cả khóa học</option>{options?.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      {!catalogue && filterOpen && <div id="class-management-filter-panel" role="region" aria-label="Bộ lọc" className="card cm-filters filter-panel">{admin && <label>Chi nhánh<select value={pendingFilters.branch || ""} onChange={e => chooseFilter("branch", e.target.value)}><option value="">Toàn hệ thống</option>{options?.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}<label>Khóa học<select aria-label="Lọc khóa học" value={pendingFilters.course || ""} onChange={e => chooseFilter("course", e.target.value)}><option value="">Tất cả khóa học</option>{options?.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         {kind === "classes" ? <label>Trạng thái<select value={pendingFilters.status || ""} onChange={e => chooseFilter("status", e.target.value)}><option value="">Tất cả trạng thái</option>{["Chưa bắt đầu", "Đang hoạt động", "Đã kết thúc"].map(s => <option key={s}>{s}</option>)}</select></label> : <>
           <label>Phòng học<select value={pendingFilters.room || ""} onChange={e => chooseFilter("room", e.target.value)}><option value="">Tất cả phòng học</option>{options?.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
           <label>Ca học<select value={pendingFilters.shift || ""} onChange={e => chooseFilter("shift", e.target.value)}><option value="">Tất cả ca học</option>{options?.shifts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -166,47 +170,64 @@ export default function ClassManagement({ kind, user, notify }) {
       <div className="cm-pagination"><span>Hiển thị {filtered.length ? first + 1 : 0} - {Math.min(first + 10, filtered.length)} trong tổng số {filtered.length} bản ghi</span><div><button disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} aria-label="Trang trước">‹</button><button className="primary">{currentPage}</button><button disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} aria-label="Trang sau">›</button></div></div>
       </div>
     </>}
-    {editor && options && <ManagementEditor key={`${kind}-${editor.row?.id || editor.type}`} kind={kind} spec={editor} options={options} close={() => edit(null)} saved={async () => { edit(null); notify("Đã lưu dữ liệu thành công."); await load(); }} />}
-    {action && <Confirmation title="Xác nhận thao tác" message={action.message} cancel={() => !busy && setAction(null)} confirm={perform} busy={busy} />}
+    {editor && options && <ManagementEditor key={`${kind}-${editor.row?.id || editor.type}`} kind={kind} spec={editor} options={options} admin={admin} close={() => edit(null)} saved={async () => { edit(null); notify("Đã lưu dữ liệu thành công."); await load(); }} />}
+    {action && <Confirmation title="Xác nhận thao tác" message={action.message} cancel={() => !busy && setAction(null)} confirm={perform} busy={busy} requireReason={admin} />}
   </div>;
 }
 
-function ManagementEditor({ kind, spec, options, close, saved }) {
-  const members = spec.type === "members", current = spec.row;
-  const [values, setValues] = useState(() => ({ ...(current || {}), manager: options.manager?.id, students: [], days: current?.days || [] }));
+function ManagementEditor({ kind, spec, options, admin, close, saved }) {
+  const replacing = spec.type === "replace";
+  const members = spec.type === "members" || replacing, current = spec.row;
+  const [values, setValues] = useState(() => ({ ...(current || {}), manager: admin ? current?.manager : options.manager?.id, students: [], days: current?.days || [] }));
   const [errors, setErrors] = useState({}), [error, setError] = useState(""), [busy, setBusy] = useState(false), [confirming, confirmSave] = useState(false);
   const [studentQuery, searchStudents] = useState("");
-  const title = members ? "Thêm học viên vào lớp" : `${current ? "Chỉnh sửa" : "Tạo"} ${singular[kind]}`;
-  function update(key, value) { setValues(p => ({ ...p, [key]: value })); setErrors(p => ({ ...p, [key]: "" })); }
+  const title = replacing ? "Thay học viên" : members ? "Thêm học viên vào lớp" : `${current ? "Chỉnh sửa" : "Tạo"} ${singular[kind]}`;
+  function update(key, value) {
+    setValues(p => ({ ...p, [key]: value,
+      ...(admin && key === "manager" && !current ? { teacher: "", students: [] } : {}),
+      ...(admin && key === "classroom" ? { room: "" } : {}),
+    }));
+    setErrors(p => ({ ...p, [key]: "" }));
+  }
   const chosenCourse = options.courses.find(c => equal(c.id, values.course));
   const chosenClass = options.classes?.find(c => equal(c.id, values.classroom));
   const activeMembers = new Set((members ? current.members.filter(m => !m.left).map(m => m.student_id) : []));
-  const students = (options.students || []).filter(s => !activeMembers.has(s.id) && `${s.code} ${s.name}`.toLocaleLowerCase("vi").includes(studentQuery.toLocaleLowerCase("vi")));
+  const branch = kind === "schedules" ? chosenClass?.branch_id :
+    current?.branch_id ?? options.managers?.find(person => equal(person.id, values.manager))?.branch_id;
+  const students = (options.students || []).filter(s => (!admin || (branch && equal(s.branch_id, branch))) && !activeMembers.has(s.id) && `${s.code} ${s.name}`.toLocaleLowerCase("vi").includes(studentQuery.toLocaleLowerCase("vi")));
   const required = (key, label, child) => <label className="cm-field"><span>{label} <em>*</em></span>{React.cloneElement(child, { "aria-label": label })}{errors[key] && <span className="cm-field-error">{errors[key]}</span>}</label>;
   const readonly = (label, value) => <label className="cm-field">{label}<input aria-label={label} disabled readOnly value={value || ""} /></label>;
   function selectStudents() {
-    return <div className="cm-member-picker"><label>Tìm học viên<input value={studentQuery} onChange={e => searchStudents(e.target.value)} placeholder="Mã học viên, họ tên…" /></label><div>{students.map(s => <label className="checkrow" key={s.id}><input type="checkbox" checked={values.students.includes(s.id)} onChange={e => update("students", e.target.checked ? [...values.students, s.id] : values.students.filter(id => id !== s.id))} />{s.code} · {s.name}</label>)}{!students.length && <p className="cm-muted">Không có học viên phù hợp trong phạm vi quản lý.</p>}</div><small>{values.students.length} học viên đã chọn</small>{errors.students && <span className="cm-field-error">{errors.students}</span>}</div>;
+    return <div className="cm-member-picker"><label>Tìm học viên<input value={studentQuery} onChange={e => searchStudents(e.target.value)} placeholder="Mã học viên, họ tên…" /></label><div>{students.map(s => <label className="checkrow" key={s.id}><input type={replacing ? "radio" : "checkbox"} name={replacing ? "replacement" : undefined} checked={values.students.includes(s.id)} onChange={e => update("students", replacing ? [s.id] : e.target.checked ? [...values.students, s.id] : values.students.filter(id => id !== s.id))} />{s.code} · {s.name}</label>)}{!students.length && <p className="cm-muted">Không có học viên phù hợp trong phạm vi quản lý.</p>}</div><small>{values.students.length} học viên đã chọn</small>{errors.students && <span className="cm-field-error">{errors.students}</span>}</div>;
   }
   function validate(e) {
     e.preventDefault(); const err = {};
     const fields = members ? ["students"] : kind === "courses" ? ["name", "description"] : kind === "shifts" ? ["name", "start", "end"] : kind === "classes" ? ["course", "teacher", "start_date", "end_date"] : ["classroom", "shift", "room", "days"];
+    if (admin && kind === "classes" && !members) fields.push("manager");
     fields.forEach(key => { if (Array.isArray(values[key]) ? !values[key].length : !String(values[key] || "").trim()) err[key] = "Vui lòng nhập hoặc chọn thông tin này."; });
     if (kind === "classes" && values.start_date && values.end_date && values.start_date >= values.end_date) err.end_date = "Ngày kết thúc phải sau ngày bắt đầu.";
     if (kind === "shifts" && values.start && values.end && values.start >= values.end) err.end = "Giờ kết thúc phải sau giờ bắt đầu.";
     setErrors(err); if (!Object.keys(err).length) confirmSave(true);
   }
-  async function save() {
+  async function save(reason) {
     setBusy(true); setError("");
     try {
       const targetKind = members ? "enrollments" : kind;
       let payload = members ? { classroom: current.id, students: values.students } : kind === "courses" ? { name: values.name, description: values.description } : kind === "shifts" ? { name: values.name, start: values.start, end: values.end } : kind === "classes" ? { course: values.course, teacher: values.teacher, start_date: values.start_date, end_date: values.end_date, ...(!current ? { students: values.students } : {}) } : { classroom: values.classroom, shift: values.shift, room: values.room, days: values.days };
-      await api(endpoint(targetKind, !members && current ? current.id : ""), payload, !members && current ? "PATCH" : "POST"); await saved();
+      if (admin) {
+        payload.reason = reason;
+        if (kind === "classes" && !members) payload.manager = values.manager;
+        if (replacing) payload = { _action: "replace", student: values.students[0], reason };
+      }
+      const targetId = replacing ? spec.member.id : !members && current ? current.id : "";
+      await api(endpoint(targetKind, targetId), payload, targetId ? "PATCH" : "POST");
+      await saved();
     } catch (e) { setError(e.message); confirmSave(false); }
     finally { setBusy(false); }
   }
   return <><Modal title={title} close={() => !busy && close()}><form onSubmit={validate} noValidate>
     {error && <div className="alert" role="alert">{error}</div>}
-    {members ? <>{readonly("Lớp học", current.code)}{selectStudents()}</> : kind === "courses" ? <>
+    {members ? <>{readonly("Lớp học", current.code)}{replacing && readonly("Học viên đang học", spec.member.name)}{selectStudents()}</> : kind === "courses" ? <>
       {required("name", "Tên khóa học", <input maxLength={255} disabled={!!current} value={values.name || ""} onChange={e => update("name", e.target.value)} />)}
       {required("description", "Mô tả", <textarea maxLength={1500} value={values.description || ""} onChange={e => update("description", e.target.value)} />)}
     </> : kind === "shifts" ? <>
@@ -217,19 +238,19 @@ function ManagementEditor({ kind, spec, options, close, saved }) {
       <div className="cm-form-grid"><div>
         {required("course", "Tên khóa học", current ? <select disabled value={values.course || ""}><option value="">Chọn khóa học</option>{options.courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select> : <CourseSelect options={options.courses} value={values.course || ""} onChange={id => update("course", id)} error={errors.course} />)}</div>
         {readonly("Mã lớp", current?.code || chosenCourse?.next_code || "Hệ thống tự sinh khi lưu")}</div>
-      {readonly("Quản lý lớp học phụ trách", `${options.manager.code} · ${options.manager.name}`)}
+      {admin ? required("manager", "Quản lý lớp học phụ trách", <select value={values.manager || ""} onChange={e => update("manager", e.target.value)}><option value="">Chọn QLLH</option>{options.managers.filter(person => !current || equal(person.branch_id, branch)).map(person => <option key={person.id} value={person.id}>{person.code} · {person.name}</option>)}</select>) : readonly("Quản lý lớp học phụ trách", `${options.manager.code} · ${options.manager.name}`)}
       <div className="cm-form-grid">{required("start_date", "Ngày bắt đầu", <input type="date" value={values.start_date || ""} onChange={e => update("start_date", e.target.value)} />)}{required("end_date", "Ngày kết thúc", <input type="date" value={values.end_date || ""} onChange={e => update("end_date", e.target.value)} />)}</div>
-      {required("teacher", "Giáo viên phụ trách", <select aria-label="Giáo viên phụ trách" value={values.teacher || ""} onChange={e => update("teacher", e.target.value)}><option value="">Chọn giáo viên</option>{options.teachers.map(t => <option key={t.id} value={t.id}>{t.code} · {t.name}</option>)}</select>)}
+      {required("teacher", "Giáo viên phụ trách", <select aria-label="Giáo viên phụ trách" value={values.teacher || ""} onChange={e => update("teacher", e.target.value)}><option value="">Chọn giáo viên</option>{options.teachers.filter(t => !admin || (branch && equal(t.branch_id, branch))).map(t => <option key={t.id} value={t.id}>{t.code} · {t.name}</option>)}</select>)}
       {!current && <><h3>Danh sách học viên</h3>{selectStudents()}</>}
       {current && <p className="cm-muted">Thay đổi ngày/giáo viên sẽ kiểm tra lại lịch sắp tới. Buổi đã diễn ra và dữ liệu học tập được giữ lại.</p>}
     </> : <>
       {required("classroom", "Mã lớp", <select aria-label="Mã lớp" disabled={!!current} value={values.classroom || ""} onChange={e => update("classroom", e.target.value)}><option value="">Chọn lớp học</option>{options.classes.map(c => <option key={c.id} value={c.id}>{c.code} · {c.course_name}</option>)}</select>)}
       <div className="cm-form-grid">{readonly("Ngày bắt đầu", displayDate(chosenClass?.start_date))}{readonly("Ngày kết thúc", displayDate(chosenClass?.end_date))}</div>
       {required("shift", "Ca học", <select aria-label="Ca học" disabled={!!current} value={values.shift || ""} onChange={e => update("shift", e.target.value)}><option value="">Chọn ca học</option>{options.shifts.map(s => <option key={s.id} value={s.id}>{s.name} ({s.start} – {s.end})</option>)}</select>)}
-      {required("room", "Phòng học", <select aria-label="Phòng học" value={values.room || ""} onChange={e => update("room", e.target.value)}><option value="">Chọn phòng học</option>{options.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>)}
+      {required("room", "Phòng học", <select aria-label="Phòng học" value={values.room || ""} onChange={e => update("room", e.target.value)}><option value="">Chọn phòng học</option>{options.rooms.filter(r => !admin || (branch && equal(r.branch_id, branch))).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>)}
       <h3>Ngày học trong tuần <em>*</em></h3><div className="cm-weekdays">{[2,3,4,5,6,7,8].map(day => <label className="checkrow" key={day}><input type="checkbox" checked={values.days.includes(day)} onChange={e => update("days", e.target.checked ? [...values.days, day] : values.days.filter(d => d !== day))} />{day === 8 ? "Chủ nhật" : `Thứ ${day}`}</label>)}</div>{errors.days && <span className="cm-field-error">{errors.days}</span>}
       <p className="cm-muted">Danh sách buổi học được sinh tự động trong thời gian lớp. Khi sửa lịch chỉ cập nhật các buổi chưa diễn ra.</p>
     </>}
     <div className="cm-footer"><button type="button" disabled={busy} onClick={close}>Hủy</button><button className="primary" disabled={busy}>{current && !members ? "Lưu" : "Tạo"}</button></div>
-  </form></Modal>{confirming && <Confirmation title="Xác nhận lưu dữ liệu" message={`Bạn có chắc chắn muốn ${members ? "thêm học viên vào lớp" : current ? "lưu thay đổi" : `tạo ${singular[kind]}`}?`} cancel={() => !busy && confirmSave(false)} confirm={save} busy={busy} />}</>;
+  </form></Modal>{confirming && <Confirmation title="Xác nhận lưu dữ liệu" message={`Bạn có chắc chắn muốn ${replacing ? "thay học viên trong lớp" : members ? "thêm học viên vào lớp" : current ? "lưu thay đổi" : `tạo ${singular[kind]}`}?`} cancel={() => !busy && confirmSave(false)} confirm={save} busy={busy} requireReason={admin} />}</>;
 }

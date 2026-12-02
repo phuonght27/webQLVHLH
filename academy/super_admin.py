@@ -22,6 +22,7 @@ from .models import (Account, Branch, Course, Shift, Room, Classroom, Enrollment
     RetakeCriterion, RetakeEvaluation, ExamType, Audit, SubmissionUpdate, SystemConfiguration)
 from .views import api, guard, denied, data, audit, review
 from .services import validate_active_parents, sync_schedule
+from .admin_access import admin_change_reason, is_system_admin
 
 RESOURCES = {
  'branches': (Branch,'Chi nhánh',['code','name','address']),
@@ -45,7 +46,7 @@ RESOURCES = {
 
 def require_admin(r):
     blocked=guard(r)
-    return blocked if blocked is not None else (None if r.user.role=='SA' and r.user.is_superuser else denied())
+    return blocked if blocked is not None else (None if is_system_admin(r.user) else denied())
 
 def snapshot(obj):
     result={}
@@ -169,6 +170,24 @@ def logs(r):
     blocked=require_admin(r)
     if blocked is not None:return blocked
     qs=Audit.objects.select_related('actor').order_by('-pk')
+    resource = r.GET.get("resource")
+    if resource:
+        if resource not in RESOURCES and resource != "summary":
+            raise Http404
+        related = {
+            "classes": (Enrollment,),
+            "schedules": (Session,),
+            "assignments": (Allocation, Attachment),
+            "submissions": (SubmissionUpdate,),
+            "grades": (GradeHistory,),
+        }
+        history_models = (Grade, GradeHistory, Submission, SubmissionUpdate, Comment) if resource == "summary" else (
+            RESOURCES[resource][0], *related.get(resource, ()),
+        )
+        entities = [model._meta.label_lower for model in history_models]
+        qs = qs.annotate(entity_key=models.functions.Lower("entity")).filter(entity_key__in=entities)
+        qs = qs.exclude(action__in=["sa_export", "sa_backup"])
+    qs = qs.exclude(action="update_draft_files")
     if r.GET.get('q'): qs=qs.filter(action__icontains=r.GET['q']) | qs.filter(actor__full_name__icontains=r.GET['q'])
     page=max(1,int(r.GET.get('page',1)))
     return JsonResponse({'total':qs.count(),'rows':[{'id':a.pk,'actor':str(a.actor) if a.actor else 'Hệ thống','action':a.action,'entity':a.entity,'object_id':a.object_id,'detail':a.detail,'created_at':a.created_at.isoformat()} for a in qs[(page-1)*20:page*20]]})
@@ -213,9 +232,10 @@ def records(r,kind,pk=None):
             response=HttpResponse('\ufeff'+output.getvalue(),content_type='text/csv; charset=utf-8');response['Content-Disposition']=f'attachment; filename="{kind}.csv"';response['Cache-Control']='private, no-store';audit(r.user,'sa_export',r.user,{'resource':kind,'count':len(items)});return response
         page=max(1,int(r.GET.get('page',1)))
         return JsonResponse({'title':title,'columns':[{'name':f,'label':str(model._meta.get_field(f).verbose_name)} for f in RESOURCES[kind][2]],'rows':items[(page-1)*10:page*10],'total':len(items),'can_create':kind not in ['submissions','sessions']})
-    payload=data(r);reason=str(payload.get('reason','')).strip()
-    if not reason or len(reason)>1000:raise ValidationError('Lý do bắt buộc, tối đa 1000 ký tự.')
+    payload=data(r)
     action=payload.get('_action','save')
+    creating_account = kind == "accounts" and not pk and r.method == "POST" and action == "save"
+    reason = "" if creating_account else admin_change_reason(payload)
     if kind=='retakes' and action=='review':
         # Existing review records the actual reviewer and criterion snapshots.
         payload['note']=reason
@@ -259,7 +279,7 @@ def records(r,kind,pk=None):
             SubmissionUpdate.objects.create(allocation=obj.allocation,enrollment=obj.enrollment,author=r.user,reason=reason[:500],previous_status=previous,next_status=obj.status)
         elif kind=='accounts' and action=='password':
             password=payload.get('password','');validate_password(password,obj)
-            obj.set_password(password);obj.must_change_password=True;obj.save()
+            obj.set_password(password);obj.must_change_password=not is_system_admin(obj);obj.save()
         elif action=='save':
             if kind=='submissions' or (not obj and kind=='sessions'):return denied()
             form=editor(kind,obj,payload)
@@ -272,6 +292,8 @@ def records(r,kind,pk=None):
                 if not obj:
                     password=form.cleaned_data['password'];validate_password(password,target)
                     target.set_password(password);target.created_by=r.user
+                if is_system_admin(target):
+                    target.must_change_password = False
             if kind=='assignments':
                 target.teacher=form.cleaned_data['teacher'];target.edited=bool(obj)
             if kind=='comments' and not obj:target.author=r.user
@@ -291,7 +313,7 @@ def records(r,kind,pk=None):
             if kind=='sessions':validate_session(obj)
             if kind=='grades':GradeHistory.objects.create(grade=obj,author=r.user,before=before,after=snapshot(obj))
         else:raise ValidationError('Thao tác không hợp lệ.')
-        audit(r.user,'sa_'+action,obj,{'reason':reason,'before':before,'after':snapshot(obj)})
+        audit(r.user,'sa_create' if creating_account else 'sa_'+action,obj,{'reason':reason,'before':before,'after':snapshot(obj)})
     return JsonResponse({'ok':True,'id':obj.pk},status=200 if pk else 201)
 
 def protect_account(obj,cleaned,before=None):

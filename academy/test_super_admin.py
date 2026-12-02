@@ -32,6 +32,102 @@ class SuperAdminTests(TestCase):
         self.client.force_login(self.sa)
     def post(self,path,values,method='post'):
         return getattr(self.client,method)('/api/super-admin/'+path,json.dumps(values),content_type='application/json')
+
+    def test_admin_can_sign_in_with_legacy_password_change_flag(self):
+        self.sa.must_change_password = True
+        self.sa.save(update_fields=["must_change_password"])
+        self.client.logout()
+        result = self.client.post("/api/auth/login/", {
+            "email": self.sa.email, "password": "StrongTest!5291",
+        }, content_type="application/json")
+        self.assertEqual(result.status_code, 200)
+        self.assertFalse(result.json()["user"]["must_change_password"])
+        self.assertFalse(self.client.get("/api/auth/session/").json()["user"]["must_change_password"])
+        self.assertEqual(self.client.get("/api/overview/").json()["classes"], 2)
+
+    def test_shared_class_list_and_change_history_have_system_scope(self):
+        path = f"/api/class-management/classes/{self.other_class.pk}/"
+        rows = self.client.get("/api/class-management/classes/").json()["rows"]
+        self.assertEqual({row["id"] for row in rows}, {self.classroom.pk, self.other_class.pk})
+        manager = Account.objects.create(
+            email="manager-other@example.com", role="QLLH", branch=self.branch,
+            full_name="Quản Lý Mới",
+        )
+        teacher = Account.objects.create(
+            email="teacher-other@example.com", role="GV", branch=self.branch,
+            full_name="Giáo Viên Mới",
+        )
+        change = {"manager": manager.pk, "teacher": teacher.pk}
+        self.assertEqual(self.client.patch(path, change, content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.patch(path, {
+            **change, "teacher": self.teacher.pk, "reason": "Đổi phân công",
+        }, content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.patch(path, {
+            **change, "reason": "Đổi phân công",
+        }, content_type="application/json").status_code, 200)
+        self.other_class.refresh_from_db()
+        self.assertEqual((self.other_class.manager, self.other_class.teacher), (manager, teacher))
+        entry = self.client.get("/api/super-admin/logs/?resource=classes").json()["rows"][0]
+        self.assertEqual(entry["detail"]["reason"], "Đổi phân công")
+        self.assertEqual(entry["detail"]["before"]["QLLH phụ trách"], str(self.other_manager))
+        self.assertEqual(entry["detail"]["after"]["Giáo viên phụ trách"], str(teacher))
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.get("/api/super-admin/logs/?resource=classes").status_code, 403)
+
+    def test_replacing_student_keeps_old_learning_records_and_logs_both_students(self):
+        sub = Submission.objects.create(allocation=self.allocation, enrollment=self.member,
+                                        submitted_at=timezone.now())
+        path = f"/api/class-management/enrollments/{self.member.pk}/"
+        change = {"_action": "replace", "student": self.stranger.pk, "reason": "Điều chỉnh danh sách"}
+        self.assertEqual(self.client.patch(path, change, content_type="application/json").status_code, 200)
+        self.member.refresh_from_db()
+        self.assertIsNotNone(self.member.left_at)
+        self.assertTrue(Submission.objects.filter(pk=sub.pk, enrollment=self.member).exists())
+        self.assertTrue(Enrollment.objects.filter(classroom=self.classroom, student=self.stranger, left_at=None).exists())
+        entry = self.client.get("/api/super-admin/logs/?resource=classes").json()["rows"][0]
+        self.assertEqual(entry["action"], "replace")
+        self.assertEqual(entry["detail"]["before"]["Học viên"], str(self.student))
+        self.assertEqual(entry["detail"]["after"]["Học viên"], str(self.stranger))
+
+    def test_class_deletion_uses_shared_protections_and_keeps_the_audit(self):
+        path = f"/api/class-management/classes/{self.classroom.pk}/"
+        self.assertEqual(self.client.delete(path, {"reason": "Lớp có lịch"}, content_type="application/json").status_code, 400)
+        classroom_id = self.other_class.pk
+        path = f"/api/class-management/classes/{classroom_id}/"
+        self.assertEqual(self.client.delete(path, {"reason": "Lớp chưa sử dụng"}, content_type="application/json").status_code, 200)
+        self.assertFalse(Classroom.objects.filter(pk=classroom_id).exists())
+        entry = self.client.get("/api/super-admin/logs/?resource=classes").json()["rows"][0]
+        self.assertEqual((entry["action"], entry["object_id"]), ("hard_delete", classroom_id))
+        self.assertEqual(entry["detail"]["reason"], "Lớp chưa sử dụng")
+
+    def test_shared_homework_creation_uses_teacher_and_system_admin_audit(self):
+        values = {
+            "title": "Bài tập toàn hệ thống", "description": "Hướng dẫn", "teacher": self.teacher.pk,
+            "reason": "Giao bài cho lớp",
+            "classes": [{"classroom": self.classroom.pk, "session": self.allocation.session_id,
+                         "deadline": (timezone.now() + timedelta(days=3)).isoformat()}],
+        }
+        response = self.client.post("/api/homework/", {"payload": json.dumps(values)})
+        self.assertEqual(response.status_code, 201, response.content)
+        assignment = Assignment.objects.get(pk=response.json()["id"])
+        self.assertEqual(assignment.teacher, self.teacher)
+        entry = self.client.get("/api/super-admin/logs/?resource=assignments").json()["rows"][0]
+        self.assertEqual(entry["detail"]["reason"], "Giao bài cho lớp")
+        self.assertEqual(entry["actor"], str(self.sa))
+        self.client.force_login(self.student)
+        self.assertIn(assignment.pk, [row["assignment_id"] for row in self.client.get("/api/homework/").json()["rows"]])
+
+    def test_bulk_grade_entry_requires_reason_and_audits_admin(self):
+        values = {"enrollment": self.member.pk, "exam_type": self.exam.pk, "listening": "7",
+                  "reading": "7", "speaking": "7", "writing": "7", "exam_date": str(timezone.localdate())}
+        self.assertEqual(self.post("grades/bulk/", {"rows": [values]}).status_code, 400)
+        self.assertFalse(Grade.objects.exists())
+        response = self.post("grades/bulk/", {"rows": [values], "reason": "Nhập điểm"})
+        self.assertEqual(response.status_code, 200, response.content)
+        entry = self.client.get("/api/super-admin/logs/?resource=grades").json()["rows"][0]
+        self.assertEqual(entry["detail"]["reason"], "Nhập điểm")
+        self.assertEqual(entry["actor"], str(self.sa))
     def test_all_resources_and_schemas_available(self):
         for kind in RESOURCES:
             self.assertEqual(self.client.get('/api/super-admin/'+kind+'/').status_code,200,kind)
@@ -59,11 +155,13 @@ class SuperAdminTests(TestCase):
         self.assertEqual(self.client.get('/api/super-admin/classes/?active=all').json()['total'],2)
         self.assertEqual(self.client.get(f'/api/super-admin/classes/?branch={self.branch.pk}').json()['total'],1)
     def test_create_account_password_is_hashed_and_role_sync(self):
-        values={'email':'new@example.com','full_name':'Nguyễn Văn An','gender':'Nam','phone':'0901112223','address':'Hà Nội','role':'QLCN','branch':self.branch.pk,'password':'NewSecure!78925','reason':'Thêm quản lý'}
+        values={'email':'new@example.com','full_name':'Nguyễn Văn An','gender':'Nam','phone':'0901112223','address':'Hà Nội','role':'QLCN','branch':self.branch.pk,'password':'NewSecure!78925'}
         response=self.post('accounts/',values);self.assertEqual(response.status_code,201,response.content)
         user=Account.objects.get(pk=response.json()['id']);self.assertTrue(user.check_password(values['password']));self.assertTrue(user.must_change_password);self.assertFalse(user.is_superuser)
         self.assertNotIn(values['password'],str(self.client.get(f'/api/super-admin/accounts/{user.pk}/').json()))
         values.pop('password');values['role']='SA'
+        self.assertEqual(self.post(f'accounts/{user.pk}/',values,'patch').status_code,400)
+        values['reason']='Đổi vai trò quản trị'
         response=self.post(f'accounts/{user.pk}/',values,'patch');self.assertEqual(response.status_code,200,response.content)
         user.refresh_from_db();self.assertTrue(user.is_superuser);self.assertTrue(user.is_staff)
     def test_last_admin_protected_and_password_reset(self):

@@ -143,6 +143,7 @@ def update_submission(r, allocation_id, enrollment_id):
             record.save()
             audit(r.user, "update_submission", record, {
                 "allocation_id": allocation.pk, "enrollment_id": enrollment.pk,
+                "reason": reason,
                 "previous_status": previous, "next_status": record.next_status,
                 "work_attachment_id": record.work_attachment_id,
             })
