@@ -97,6 +97,7 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords,confi
    sharedContent = renderRecords({ kind, user, run, notify, refresh:version, reload:() => refresh(v => v+1),
      open:openShared, listTools:<>{listTools}{kind === "grades" && <button type="button" onClick={() => {setActive("0"); setShowArchived(true);}}>Lưu trữ</button>}</> });
  }
+ const columns = (result?.columns || []).filter(column => kind !== "rooms" || column.name !== "name").slice(0, 5);
  const branchFilterFields=<><label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label></>;
  return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo"><div className="logo">{!collapsed&&((configuration?.center_name||'The Toeic Lab')==='The Toeic Lab'?<>The <strong>Toeic</strong> Lab</>:configuration.center_name)}</div><button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
  {groups.map(([title,items],index)=>{
@@ -127,7 +128,15 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords,confi
    </div>;
  })}
  </nav><button className="logout" onClick={()=>{if(confirm('Bạn có chắc chắn đăng xuất?'))onLogout();}}><SidebarIcon name="logout"/>{!collapsed&&'Đăng xuất'}</button></aside>
- <main><header><h1>{labels[kind]}</h1><div><b>{user.name}</b><small>Super Admin · Toàn hệ thống</small></div></header><div className="content">
+ <main>
+ <header className="sa-header">
+   <h1>{labels[kind]}</h1>
+   <div className="sa-identity">
+     <div className="sa-identity-text"><b>{user.name}</b><small>Super Admin · Toàn hệ thống</small></div>
+     <span className="avatar" aria-hidden="true">{user.name?.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase() || 'A'}</span>
+   </div>
+ </header>
+ <div className="content sa-content">
  {toast&&<div role="status" className="sa-toast">✓ {toast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
  {kind==='overview'?renderHome(run):kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
@@ -135,11 +144,58 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords,confi
  {detail.links?.length>0&&<><h3>Dữ liệu liên quan</h3><div className="sa-links">{detail.links.map((link,i)=><button key={i} onClick={()=>navigate(link.kind,link.id,link.relation?link:null)}>{link.label} →</button>)}</div></>}
  {detail.files&&<FileViewer files={detail.files}/>} {kind==='assignments'&&<UploadAssignment id={detail.id} saved={()=>changed('Đã cập nhật tệp đề bài.')}/>}
  {detail.history?.length>0&&<History rows={detail.history} title="Lịch sử điểm"/>}<History rows={detail.audit||[]} title="Lịch sử quản trị"/>
- </section></>:<><div className="toolbar"><div><h2>{labels[kind]}</h2><p className="muted">Quản trị dữ liệu thật · Mọi thay đổi đều lưu người thực hiện và lý do.</p></div>{result?.can_create&&<button className="primary" onClick={()=>edit()}>＋ Thêm mới</button>}</div>
- <div className="sa-tools">{listTools}{showArchived && sharedKinds.includes(kind) && <button type="button" onClick={() => navigate(kind)}>Quay lại danh sách</button>}<FilterButton open={filtersOpen} onToggle={()=>setFiltersOpen(v=>!v)} controls="sa-filter-panel" activeCount={(branch?1:0)+(active!=='1'?1:0)}/>{kind==='assignments'?<AssignmentSearch value={assignmentQuery} onChange={setAssignmentQuery} onSearch={value=>{setQ(value);setPage(1);repeatAssignmentSearch(v=>v+1);}}/>:<label>Tìm kiếm<input aria-label="Tìm kiếm dữ liệu" placeholder="Mã, tên, nội dung…" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label>}<button onClick={()=>refresh(v=>v+1)}>↻ Tải lại</button><button onClick={()=>downloadApi(`super-admin/${kind}/?format=csv&branch=${branch}&active=${active}&q=${encodeURIComponent(q)}`,null,'GET').catch(e=>setError(e.message))}>Xuất CSV</button></div>
- {filtersOpen&&<div id="sa-filter-panel" role="region" aria-label="Bộ lọc" className="filter-panel">{branchFilterFields}<button type="button" className="danger" onClick={()=>{setBranch('');setActive('1');setPage(1);}}>Xóa bộ lọc</button></div>}
- {relation&&<p className="sa-relation">Đang lọc dữ liệu liên quan <button onClick={()=>setRelation(null)}>Bỏ lọc</button></p>}
- <section className="card sa-table"><div className="tablewrap"><table><thead><tr><th>Mã / Nội dung</th>{result?.columns.slice(0,5).map(c=><th key={c.name}>{c.label}</th>)}<th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td><b>{r.label}</b></td>{result.columns.slice(0,5).map(c=><td key={c.name}>{r.labels[c.name]?.slice(0,130)}</td>)}<td>{r.status||(r.active?'Đang hoạt động':'Đã lưu trữ')}</td><td>{tools(r)}</td></tr>)}</tbody></table></div>{!result?<p className="empty">Đang tải dữ liệu…</p>:!result.rows.length&&<p className="empty">Không có dữ liệu phù hợp.</p>}<Pagination page={page} total={result?.total||0} change={setPage}/></section></>)}
+ </section></>:(
+   <section className="card sa-table" aria-label={labels[kind]}>
+     <div className="sa-list-toolbar">
+       <div className="sa-list-search">
+         {kind === "assignments" ? (
+           <AssignmentSearch value={assignmentQuery} onChange={setAssignmentQuery} onSearch={value => {
+             setQ(value);
+             setPage(1);
+             repeatAssignmentSearch(v => v + 1);
+           }} />
+         ) : (
+           <input type="search" aria-label="Tìm kiếm dữ liệu" placeholder="Tìm theo mã, tên hoặc nội dung…"
+             value={q} onChange={event => {setQ(event.target.value); setPage(1);}} />
+         )}
+         <FilterButton open={filtersOpen} onToggle={() => setFiltersOpen(value => !value)}
+           controls="sa-filter-panel" activeCount={(branch ? 1 : 0) + (active !== "1" ? 1 : 0)} />
+       </div>
+       <div className="sa-list-actions">
+         {showArchived && sharedKinds.includes(kind) && <button type="button" onClick={() => navigate(kind)}>Quay lại danh sách</button>}
+         {listTools}
+         <button type="button" onClick={() => refresh(v => v + 1)}>Tải lại</button>
+         <button type="button" onClick={() => {
+           const params = new URLSearchParams({format: "csv", branch, active, q});
+           downloadApi(`super-admin/${kind}/?${params}`, null, "GET").catch(error => setError(error.message));
+         }}>Xuất CSV</button>
+         {result?.can_create && <button type="button" className="primary" onClick={() => edit()}>＋ Thêm mới</button>}
+       </div>
+     </div>
+     {filtersOpen && <div id="sa-filter-panel" role="region" aria-label="Bộ lọc" className="filter-panel">
+       {branchFilterFields}
+       <button type="button" onClick={() => {setBranch(""); setActive("1"); setPage(1);}}>Xóa bộ lọc</button>
+     </div>}
+     {relation && <p className="sa-relation">Đang lọc dữ liệu liên quan <button type="button" onClick={() => setRelation(null)}>Bỏ lọc</button></p>}
+     <div className="tablewrap">
+       <table>
+         <thead><tr>
+           <th scope="col">{kind === "rooms" ? "Phòng học" : "Mã / Nội dung"}</th>
+           {columns.map(column => <th scope="col" key={column.name}>{column.label}</th>)}
+           <th scope="col">Trạng thái</th><th scope="col">Thao tác</th>
+         </tr></thead>
+         <tbody>{result?.rows.map(row => <tr key={row.id}>
+           <td><b>{row.label}</b></td>
+           {columns.map(column => <td key={column.name}>{row.labels[column.name]?.slice(0, 130)}</td>)}
+           <td><span className={`sa-state${row.active ? " is-active" : ""}`}>{row.status || (row.active ? "Đang hoạt động" : "Đã lưu trữ")}</span></td>
+           <td>{tools(row)}</td>
+         </tr>)}</tbody>
+       </table>
+     </div>
+     {!result ? <p role="status" className="sa-empty">Đang tải dữ liệu…</p> : !result.rows.length && <p className="sa-empty">Không có dữ liệu phù hợp.</p>}
+     <Pagination page={page} total={result?.total || 0} change={setPage} />
+   </section>
+ ))}
  </div><footer>{configuration?.center_name||'The Toeic Lab'}{configuration?.support_email&&` · ${configuration.support_email}`}{configuration?.support_phone&&` · ${configuration.support_phone}`}</footer></main>
  {historyKind && <ResourceHistory kind={historyKind} close={() => setHistoryKind(null)} />}
  {modal && ['grade-entry','grade-single-add'].includes(modal.type) && <Modal title="Quản lý điểm" close={() => setModal(null)}>
