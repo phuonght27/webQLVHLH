@@ -898,40 +898,44 @@ def overview(r):
     if blocked is not None:
         return blocked
     classes = classes_for(r.user)
-    grades = scoped(Grade, r.user).filter(deleted_at=None)
     submissions = scoped(Submission, r.user).filter(deleted_at=None)
-    return JsonResponse(
-        {
-            "classes": classes.count(),
-            "students": scoped(Enrollment, r.user)
-            .filter(left_at=None, deleted_at=None)
-            .count(),
-            "assignments": scoped(Allocation, r.user).filter(deleted_at=None).count(),
-            "submitted": submissions.filter(submitted_at__isnull=False).count(),
-            "grades": [row("grades", g) for g in grades.order_by("-pk")[:100]],
-            "comments": [
-                {
-                    "student": str(c.submission.enrollment.student),
-                    "assignment": str(c.submission.allocation.assignment),
-                    "content": c.content,
-                }
-                for c in scoped(Comment, r.user)
-                .filter(deleted_at=None)
-                .order_by("-pk")[:100]
-            ],
-            "upcoming": [
-                {
-                    "date": str(s.date),
-                    "classroom": str(s.classroom),
-                    "shift": str(s.shift),
-                    "room": str(s.room),
-                }
-                for s in scoped(Session, r.user)
-                .filter(date__gte=timezone.localdate(), cancelled=False)
-                .order_by("date")[:12]
-            ],
-        }
+    result = {
+        "classes": classes.count(),
+        "students": scoped(Enrollment, r.user).filter(left_at=None, deleted_at=None).count(),
+        "assignments": scoped(Allocation, r.user).filter(deleted_at=None).count(),
+        "submitted": submissions.filter(submitted_at__isnull=False).count(),
+        "upcoming": [
+            {
+                "date": str(session.date),
+                "classroom": str(session.classroom),
+                "shift": str(session.shift),
+                "room": str(session.room),
+            }
+            for session in scoped(Session, r.user)
+            .filter(date__gte=timezone.localdate(), cancelled=False)
+            .select_related("classroom", "shift", "room")
+            .order_by("date")[:12]
+        ],
+    }
+    if r.GET.get("summary") == "1":
+        return JsonResponse(result)
+
+    grades = scoped(Grade, r.user).filter(deleted_at=None).select_related(
+        "enrollment__student", "enrollment__classroom__course", "exam_type",
     )
+    comments = scoped(Comment, r.user).filter(deleted_at=None).select_related(
+        "submission__enrollment__student", "submission__allocation__assignment",
+    )
+    result["grades"] = [row("grades", grade) for grade in grades.order_by("-pk")[:100]]
+    result["comments"] = [
+        {
+            "student": str(comment.submission.enrollment.student),
+            "assignment": str(comment.submission.allocation.assignment),
+            "content": comment.content,
+        }
+        for comment in comments.order_by("-pk")[:100]
+    ]
+    return JsonResponse(result)
 
 
 @api

@@ -11,6 +11,8 @@ from django.test import TestCase, override_settings, Client
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.files.storage import FileSystemStorage
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from . import tests as fixtures
 from .models import *
@@ -44,6 +46,27 @@ class SuperAdminTests(TestCase):
         self.assertFalse(result.json()["user"]["must_change_password"])
         self.assertFalse(self.client.get("/api/auth/session/").json()["user"]["must_change_password"])
         self.assertEqual(self.client.get("/api/overview/").json()["classes"], 2)
+
+    def test_home_summary_keeps_totals_and_schedule_without_row_by_row_queries(self):
+        full = self.client.get("/api/overview/").json()
+        self.assertIn("grades", full)
+        self.assertIn("comments", full)
+        self.assertGreater(len(full["upcoming"]), 1)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/overview/?summary=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            key: full[key] for key in ("classes", "students", "assignments", "submitted", "upcoming")
+        })
+        self.assertLessEqual(len(queries), 7)
+
+    def test_branch_filter_loads_without_counting_other_admin_resources(self):
+        full = self.client.get("/api/super-admin/overview/").json()
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/super-admin/overview/?branches_only=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"branches": full["branches"]})
+        self.assertLessEqual(len(queries), 3)
 
     def test_shared_class_list_and_change_history_have_system_scope(self):
         path = f"/api/class-management/classes/{self.other_class.pk}/"

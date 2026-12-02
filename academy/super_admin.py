@@ -162,6 +162,8 @@ def overview(r):
     blocked=require_admin(r)
     if blocked is not None:return blocked
     branches=[{'id':b.pk,'name':str(b),'active':b.is_active} for b in Branch.objects.order_by('code')]
+    if r.GET.get("branches_only") == "1":
+        return JsonResponse({"branches": branches})
     return JsonResponse({'branches':branches,'resources':[{'key':k,'title':v[1],'count':queryset(v[0]).count()} for k,v in RESOURCES.items()]})
 
 @api

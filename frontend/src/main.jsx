@@ -316,7 +316,8 @@ const roleMenus = [
 
 function App() {
   const [site, setSite] = useState(null);
-  useEffect(() => { api("site-configuration/").then(setSite).catch(() => {}); }, []);
+  const reloadSite = () => api("site-configuration/").then(setSite);
+  useEffect(() => { reloadSite().catch(() => {}); }, []);
   const [user, U] = useState(undefined),
     [section, S] = useState("home"),
     [error, E] = useState(""),
@@ -371,8 +372,8 @@ function toggleMenu(title) {
       />
     );
 
-  if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout}
-    renderHome={adminRun => <Dashboard run={adminRun} user={user} />}
+  if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
+    renderHome={adminRun => <Dashboard run={adminRun} user={user} summaryOnly />}
     renderRecords={props => <Records key={props.kind} {...props} />} />;
 
   const visibleMenus = roleMenus
@@ -1053,7 +1054,7 @@ function Password({ run, done, user, notify }) {
 }
 const homeBannerPhotos = [bannerPhoto1, bannerPhoto2, bannerPhoto3];
 
-function Dashboard({ learning, run, user }) {
+function Dashboard({ learning, run, user, summaryOnly = false }) {
   const [slide, setSlide] = useState(0);
   const [dragOffset, setDragOffset] = useState(null);
   const drag = useRef(null);
@@ -1083,8 +1084,8 @@ function Dashboard({ learning, run, user }) {
     [tab, ST] = useState("grades"),
     [q, Q] = useState("");
   useEffect(() => {
-    run(async () => D(await api("overview/")));
-  }, []);
+    run(async () => D(await api(summaryOnly ? "overview/?summary=1" : "overview/")));
+  }, [summaryOnly]);
   if (!d) return <p>Đang tải dữ liệu…</p>;
   return (
     <>

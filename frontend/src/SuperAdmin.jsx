@@ -30,15 +30,15 @@ function Modal({title,close,children}) {return <div className="overlay"><section
 
 const sharedKinds = ["courses", "shifts", "classes", "schedules", "assignments", "submissions", "accounts", "grades"];
 
-export default function SuperAdmin({user,onLogout,renderHome,renderRecords}) {
+export default function SuperAdmin({user,onLogout,renderHome,renderRecords,configuration,reloadSite}) {
  const [expandedGroups,setExpandedGroups]=useState({});
  const [filtersOpen,setFiltersOpen]=useState(false);
  const [historyKind,setHistoryKind]=useState(null);
  const [showArchived,setShowArchived]=useState(false);
- const [kind,setKind]=useState('overview'),[overview,setOverview]=useState(null),[result,setResult]=useState(null),[detail,setDetail]=useState(null),[modal,setModal]=useState(null);
+ const [kind,setKind]=useState('overview'),[branches,setBranches]=useState([]),[result,setResult]=useState(null),[detail,setDetail]=useState(null),[modal,setModal]=useState(null);
  const [assignmentQuery,setAssignmentQuery]=useState(''),[assignmentSearchVersion,repeatAssignmentSearch]=useState(0);
  const [branch,setBranch]=useState(''),[q,setQ]=useState(''),[active,setActive]=useState('1'),[page,setPage]=useState(1),[relation,setRelation]=useState(null);
- const [error,setError]=useState(''),[toast,setToast]=useState(''),[version,refresh]=useState(0),[configuration,setConfiguration]=useState(null),[collapsed,collapse]=useState(()=>window.innerWidth<700);
+ const [error,setError]=useState(''),[toast,setToast]=useState(''),[version,refresh]=useState(0),[collapsed,collapse]=useState(()=>window.innerWidth<700);
  useEffect(()=>{const media=window.matchMedia("(max-width: 700px)");const resize=event=>collapse(event.matches);media.addEventListener("change",resize);return()=>media.removeEventListener("change",resize);},[]);
  const shared = sharedKinds.includes(kind) && !showArchived && !detail && !relation;
  async function run(action) {
@@ -49,8 +49,14 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords}) {
    setToast(message);
    setTimeout(() => setToast(""), 5000);
  }
- async function common(){const [o,c]=await Promise.all([api('super-admin/overview/'),api('site-configuration/')]);setOverview(o);setConfiguration(c);}
- useEffect(()=>{common().catch(e=>setError(e.message));},[version]);
+ useEffect(() => {
+   if (!filtersOpen) return;
+   let current = true;
+   api("super-admin/overview/?branches_only=1")
+     .then(data => { if (current) setBranches(data.branches); })
+     .catch(error => { if (current) setError(error.message); });
+   return () => { current = false; };
+ }, [filtersOpen, version]);
  function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.length>1&&items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
  useEffect(()=>{
   let live=true;setError('');
@@ -91,7 +97,7 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords}) {
    sharedContent = renderRecords({ kind, user, run, notify, refresh:version, reload:() => refresh(v => v+1),
      open:openShared, listTools:<>{listTools}{kind === "grades" && <button type="button" onClick={() => {setActive("0"); setShowArchived(true);}}>Lưu trữ</button>}</> });
  }
- const branchFilterFields=<><label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{overview?.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label></>;
+ const branchFilterFields=<><label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label></>;
  return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo"><div className="logo">{!collapsed&&((configuration?.center_name||'The Toeic Lab')==='The Toeic Lab'?<>The <strong>Toeic</strong> Lab</>:configuration.center_name)}</div><button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
  {groups.map(([title,items],index)=>{
    const isGroup=items.length>1;
@@ -123,7 +129,7 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords}) {
  </nav><button className="logout" onClick={()=>{if(confirm('Bạn có chắc chắn đăng xuất?'))onLogout();}}><SidebarIcon name="logout"/>{!collapsed&&'Đăng xuất'}</button></aside>
  <main><header><h1>{labels[kind]}</h1><div><b>{user.name}</b><small>Super Admin · Toàn hệ thống</small></div></header><div className="content">
  {toast&&<div role="status" className="sa-toast">✓ {toast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
- {kind==='overview'?renderHome(run):kind==='configuration'?<Configuration saved={()=>{changed();common();}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
+ {kind==='overview'?renderHome(run):kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
  <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}</dl>
  {detail.links?.length>0&&<><h3>Dữ liệu liên quan</h3><div className="sa-links">{detail.links.map((link,i)=><button key={i} onClick={()=>navigate(link.kind,link.id,link.relation?link:null)}>{link.label} →</button>)}</div></>}
