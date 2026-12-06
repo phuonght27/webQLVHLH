@@ -1529,7 +1529,7 @@ if (kind === "grades" && detail?.gradePage) {
           <div className="account-management-buttons">{listTools}
             <button type="button" onClick={exportRows}>⇩ &nbsp; Xuất CSV</button>
             {result.can_write && <button type="button" className="primary" onClick={() => open({type:"edit",kind})}>♙ &nbsp; Thêm tài khoản</button>}
-            {result.bulk_roles?.length > 0 && <button type="button" className="primary" onClick={() => open({type:"bulk", kind, roles: result.bulk_roles})}>♙ &nbsp; Tạo hàng loạt</button>}
+            {result.bulk_roles?.length > 0 && <button type="button" className="primary" onClick={() => open({type:"bulk", kind, roles: result.bulk_roles, branchId: filters.branch})}>♙ &nbsp; Tạo hàng loạt</button>}
           </div>
         </div>
       ) : (
@@ -1891,7 +1891,7 @@ function Editor({ spec, user, run, notify, done }) {
     E("");
     try {
       form.set("action", pending ? "create" : "validate");
-      const endpoint = spec.branches ? "super-admin/accounts/bulk/" : "bulk/accounts/";
+      const endpoint = spec.currentBranch ? "super-admin/accounts/bulk/" : "bulk/accounts/";
       const result = await api(endpoint, form);
       if (pending) {
         SEC(result.created);
@@ -2043,14 +2043,14 @@ function Editor({ spec, user, run, notify, done }) {
       {accountImport ? (
         <>
           <div hidden={Boolean(pending)}>
-            {spec.branches && (
-              <label>
-                Chi nhánh
-                <select name="branch" required={!pending} defaultValue="">
-                  <option value="" disabled hidden>Chọn chi nhánh</option>
-                  {spec.branches.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
+            {spec.currentBranch && (
+              <>
+                <label>
+                  Chi nhánh
+                  <input type="text" readOnly value={spec.currentBranch.name} />
+                </label>
+                <input type="hidden" name="branch" value={spec.currentBranch.id} />
+              </>
             )}
             {spec.roles.length === 1 ? (
               <>
@@ -2085,8 +2085,8 @@ function Editor({ spec, user, run, notify, done }) {
               Tạo {pending.count} tài khoản vai trò <strong>
                 {spec.roles.find(({ value }) => value === pending.form.get("role"))?.label}
               </strong>
-              {spec.branches && (
-                <> tại <strong>{spec.branches.find(({ id }) => String(id) === pending.form.get("branch"))?.name}</strong></>
+              {spec.currentBranch && (
+                <> tại <strong>{spec.currentBranch.name}</strong></>
               )} từ tệp <strong>{pending.form.get("file").name}</strong>?
             </p>
           )}

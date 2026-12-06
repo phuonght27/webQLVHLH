@@ -78,7 +78,18 @@ export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,re
      return;
    }
    if (spec.type === "bulk" && spec.kind === "accounts") {
-     setModal({ ...spec, branches: branches.filter(item => item.active) });
+     const data = await run(() => api("super-admin/overview/?branches_only=1"));
+     if (!data) return;
+     const activeBranches = data.branches.filter(item => item.active);
+     const branchId = spec.branchId || user.branch_id;
+     const currentBranch = branchId
+       ? activeBranches.find(item => String(item.id) === String(branchId))
+       : activeBranches.length === 1 ? activeBranches[0] : null;
+     if (!currentBranch) {
+       setError("Chọn một chi nhánh đang hoạt động trong bộ lọc Quản lý tài khoản trước khi tạo hàng loạt.");
+       return;
+     }
+     setModal({ ...spec, currentBranch });
      return;
    }
    if (spec.type === "password") {
