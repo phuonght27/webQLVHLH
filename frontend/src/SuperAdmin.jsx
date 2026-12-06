@@ -14,15 +14,15 @@ import GradeSingleAdd from './GradeSingleAdd';
 import './super-admin.css';
 
 const groups=[
- ['Trang chủ',[['overview','Trang chủ','classes']]],
  ['Tài khoản & Chi nhánh',[['accounts','Quản lý tài khoản','accounts'],['branches','Quản lý chi nhánh','classes']]],
  ['Quản lý Lớp học',[['courses','Khóa học','courses'],['shifts','Ca học','shifts'],['rooms','Phòng học','classes'],['classes','Danh sách lớp học','classes'],['enrollments','Thành viên lớp','classes'],['schedules','Lịch học','schedules'],['sessions','Buổi học','schedules']]],
  ['Quản lý Bài tập',[['assignments','Danh sách bài tập','assignments'],['allocations','Giao bài cho lớp','assignments'],['submissions','Bài nộp & Trạng thái','progress'],['comments','Nhận xét bài tập','assignments']]],
  ['Điểm & Học lại',[['grades','Quản lý điểm','grades'],['exam-types','Loại kiểm tra','grades'],['criteria','Tiêu chí học lại','grades'],['retakes','Yêu cầu học lại','learning'],['retake-check','Tra cứu điều kiện học lại','learning'],['summary','Dữ liệu học tập','learning']]],
  ['Quản trị hệ thống',[['logs','Nhật ký thay đổi','progress'],['configuration','Cấu hình hệ thống','shifts'],['backup','Sao lưu dữ liệu','learning']]],
 ];
-const groupIcons=['classes','accounts','class-group','assignments','grades','learning'];
-const labels=Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t]));
+const groupIcons=['accounts','class-group','assignments','grades','learning'];
+const labels={overview:'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t]))};
+const overviewNumber = new Intl.NumberFormat('vi-VN');
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const display=value=>value===null||value===undefined||value===''?'—':typeof value==='boolean'?value?'Có':'Không':String(value);
 const fieldLabels={username:'Mã tài khoản',is_active:'Đang hoạt động',branch:'Chi nhánh',teacher:'Giáo viên phụ trách',id:'ID',role:'Vai trò',created_at:'Ngày tạo',updated_at:'Ngày cập nhật',archived_at:'Ngày lưu trữ',submitted_at:'Thời điểm nộp',late_override:'Ngoại lệ nộp muộn',invalid:'Không hợp lệ',edited:'Đã chỉnh sửa',content:'Nội dung',review_note:'Lý do xét duyệt',status:'Trạng thái'};
@@ -30,7 +30,7 @@ function Modal({title,close,children}) {return <div className="overlay"><section
 
 const sharedKinds = ["courses", "shifts", "classes", "schedules", "assignments", "submissions", "accounts", "grades"];
 
-export default function SuperAdmin({user,onLogout,renderHome,renderRecords,configuration,reloadSite}) {
+export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,configuration,reloadSite}) {
  const [expandedGroups,setExpandedGroups]=useState({});
  const [filtersOpen,setFiltersOpen]=useState(false);
  const [historyKind,setHistoryKind]=useState(null);
@@ -57,7 +57,11 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords,confi
      .catch(error => { if (current) setError(error.message); });
    return () => { current = false; };
  }, [filtersOpen, version]);
- function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.length>1&&items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function openFromOverview(key) {
+   navigate(key);
+   window.scrollTo(0, 0);
+ }
  useEffect(()=>{
   let live=true;setError('');
   if(shared || ['overview','backup','configuration','summary','retake-check'].includes(kind))return;
@@ -99,27 +103,26 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords,confi
  }
  const columns = (result?.columns || []).filter(column => kind !== "rooms" || column.name !== "name").slice(0, 5);
  const branchFilterFields=<><label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label></>;
- return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo"><div className="logo">{!collapsed&&((configuration?.center_name||'The Toeic Lab')==='The Toeic Lab'?<>The <strong>Toeic</strong> Lab</>:configuration.center_name)}</div><button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
+ return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo">{!collapsed && <button type="button" className="logo logo-home" onClick={() => openFromOverview("overview")}
+   aria-current={kind === "overview" ? "page" : undefined}>
+   {(configuration?.center_name || "The Toeic Lab") === "The Toeic Lab" ? <>The <strong>Toeic</strong> Lab</> : configuration.center_name}
+ </button>}<button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
  {groups.map(([title,items],index)=>{
-   const isGroup=items.length>1;
    const isActive=items.some(([key])=>key===kind);
    const isExpanded=expandedGroups[title]??isActive;
-   const label=isGroup?title:items[0][1];
    const submenuId=`sa-submenu-${index}`;
    return <div key={title} className="sidebar-menu-group sa-nav-group">
-     <button type="button" className={`sidebar-parent ${isActive?'selected':''}`} title={label}
-       aria-label={label} aria-expanded={isGroup?(!collapsed&&isExpanded):undefined}
-       aria-controls={isGroup&&!collapsed&&isExpanded?submenuId:undefined}
-       aria-current={!isGroup&&isActive?'page':undefined}
+     <button type="button" className={`sidebar-parent ${isActive?'selected':''}`} title={title}
+       aria-label={title} aria-expanded={!collapsed&&isExpanded}
+       aria-controls={!collapsed&&isExpanded?submenuId:undefined}
        onClick={()=>{
-         if(!isGroup){navigate(items[0][0]);return;}
          if(collapsed){collapse(false);setExpandedGroups(v=>({...v,[title]:true}));}
          else setExpandedGroups(v=>({...v,[title]:!isExpanded}));
        }}>
        <span className="sidebar-icon"><SidebarIcon name={groupIcons[index]}/></span>
-       {!collapsed&&<><span className="sidebar-label">{label}</span>{isGroup&&<span className={`sidebar-chevron${isExpanded?' is-expanded':''}`}><SidebarIcon name="chevron"/></span>}</>}
+       {!collapsed&&<><span className="sidebar-label">{title}</span><span className={`sidebar-chevron${isExpanded?' is-expanded':''}`}><SidebarIcon name="chevron"/></span></>}
      </button>
-     {isGroup&&!collapsed&&isExpanded&&<div id={submenuId} className="sidebar-submenu">
+     {!collapsed&&isExpanded&&<div id={submenuId} className="sidebar-submenu">
        {items.map(([key,text,icon])=><button type="button" key={key} title={text} aria-label={text} aria-current={kind===key?'page':undefined}
          className={`sidebar-child ${kind===key?'selected':''}`} onClick={()=>navigate(key)}>
          <span className="sidebar-child-icon"><SidebarIcon name={icon}/></span><span className="sidebar-child-label">{text}</span>
@@ -138,7 +141,7 @@ export default function SuperAdmin({user,onLogout,renderHome,renderRecords,confi
  </header>
  <div className="content sa-content">
  {toast&&<div role="status" className="sa-toast">✓ {toast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
- {kind==='overview'?renderHome(run):kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
+ {kind==='overview'?<>{renderWelcome()}<SystemOverview version={version} open={openFromOverview}/></>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
  <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}</dl>
  {detail.links?.length>0&&<><h3>Dữ liệu liên quan</h3><div className="sa-links">{detail.links.map((link,i)=><button key={i} onClick={()=>navigate(link.kind,link.id,link.relation?link:null)}>{link.label} →</button>)}</div></>}
@@ -259,6 +262,40 @@ function ResourceHistory({kind, close}) {
 }
 
 function Pagination({page,total,change,size=10}){return <div className="pagination"><span>Tổng {total} bản ghi · Trang {page}/{Math.max(1,Math.ceil(total/size))}</span><div><button disabled={page<=1} onClick={()=>change(page-1)}>‹</button><button disabled={page*size>=total} onClick={()=>change(page+1)}>›</button></div></div>;}
+function SystemOverview({ version, open }) {
+  const [counts, setCounts] = useState(null);
+  const [error, setError] = useState("");
+  const [attempt, retry] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    setError("");
+    api("super-admin/overview/")
+      .then(({ resources }) => {
+        if (current) setCounts(Object.fromEntries(resources.map(({ key, count }) => [key, count])));
+      })
+      .catch(error => { if (current) setError(error.message); });
+    return () => { current = false; };
+  }, [attempt, version]);
+
+  return <div className="sa-system-overview">
+    {error ? <div className="alert" role="alert">{error}
+      <button type="button" onClick={() => retry(value => value + 1)}>Thử lại</button>
+    </div> : !counts && <p className="muted" role="status">Đang tải số liệu toàn hệ thống…</p>}
+    <div className="sa-overview-grid">
+      {groups.map(([title, items], index) => <section className="card sa-overview-group" key={title}>
+        <h2><SidebarIcon name={groupIcons[index]} />{title}</h2>
+        <ul>{items.map(([key, label]) => <li key={key}>
+          <button className="sa-overview-link" type="button" onClick={() => open(key)}>
+            <span>{label}</span>
+            {counts?.[key] !== undefined && <strong className="sa-overview-count">{overviewNumber.format(counts[key])}</strong>}
+            <SidebarIcon name="chevron" />
+          </button>
+        </li>)}</ul>
+      </section>)}
+    </div>
+  </div>;
+}
 function History({rows,title}){return <section className="sa-history"><h3>{title}</h3>{!rows.length?<p className="muted">Chưa có lịch sử.</p>:rows.map((r,i)=><details key={i}><summary>{date(r.created_at)} · {r.actor} · {r.action||'Cập nhật điểm'}</summary><pre>{JSON.stringify(r.detail||{before:r.before,after:r.after},null,2)}</pre></details>)}</section>;}
 function Editor({kind,modal,close,saved}) {
  const needsReason = kind !== 'accounts' || !!modal.row;

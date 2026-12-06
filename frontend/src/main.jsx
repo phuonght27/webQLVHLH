@@ -373,7 +373,7 @@ function toggleMenu(title) {
     );
 
   if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
-    renderHome={adminRun => <Dashboard run={adminRun} user={user} summaryOnly />}
+    renderWelcome={() => <HomeBanner name={user.name?.trim().split(/\s+/).pop() || "Super Admin"} />}
     renderRecords={props => <Records key={props.kind} {...props} />} />;
 
   const visibleMenus = roleMenus
@@ -1054,7 +1054,7 @@ function Password({ run, done, user, notify }) {
 }
 const homeBannerPhotos = [bannerPhoto1, bannerPhoto2, bannerPhoto3];
 
-function Dashboard({ learning, run, user, summaryOnly = false }) {
+function HomeBanner({ name }) {
   const [slide, setSlide] = useState(0);
   const [dragOffset, setDragOffset] = useState(null);
   const drag = useRef(null);
@@ -1080,51 +1080,55 @@ function Dashboard({ learning, run, user, summaryOnly = false }) {
   function moveSlide(direction) {
     setSlide(current => (current + direction + homeBannerPhotos.length) % homeBannerPhotos.length);
   }
+  return (
+    <div
+      className={"hero home-banner" + (dragOffset === null ? "" : " is-dragging")}
+      onPointerDown={startDrag}
+      onPointerMove={(event) => {
+        if (drag.current?.id === event.pointerId) {
+          setDragOffset(event.clientX - drag.current.x);
+        }
+      }}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onLostPointerCapture={finishDrag}
+    >
+      <div className="home-banner-track" aria-hidden="true"
+        style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
+        {homeBannerPhotos.map(photo => <img key={photo} src={photo} alt="" draggable={false} />)}
+      </div>
+      <div className="home-banner-copy">
+        <span className="eyebrow">THE TOEIC LAB</span>
+        <h2>Chào mừng, {name}!</h2>
+        <p>
+          Mỗi buổi học là một bước tiến.
+          <br />
+          Cùng theo dõi và kết nối hành trình học tập.
+        </p>
+        <span className="herobadge">
+          Quản lý lớp học · Bài tập · Kết quả học tập
+        </span>
+      </div>
+      <div className="home-banner-controls" aria-label="Điều khiển banner">
+        <button type="button" onClick={() => moveSlide(-1)} aria-label="Ảnh trước">‹</button>
+        <span aria-live="polite">{slide + 1} / {homeBannerPhotos.length}</span>
+        <button type="button" onClick={() => moveSlide(1)} aria-label="Ảnh tiếp theo">›</button>
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({ learning, run, user }) {
   const [d, D] = useState(null),
     [tab, ST] = useState("grades"),
     [q, Q] = useState("");
   useEffect(() => {
-    run(async () => D(await api(summaryOnly ? "overview/?summary=1" : "overview/")));
-  }, [summaryOnly]);
+    run(async () => D(await api("overview/")));
+  }, []);
   if (!d) return <p>Đang tải dữ liệu…</p>;
   return (
     <>
-      {!learning && (
-        <div
-          className={"hero home-banner" + (dragOffset === null ? "" : " is-dragging")}
-          onPointerDown={startDrag}
-          onPointerMove={(event) => {
-            if (drag.current?.id === event.pointerId) {
-              setDragOffset(event.clientX - drag.current.x);
-            }
-          }}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onLostPointerCapture={finishDrag}
-        >
-          <div className="home-banner-track" aria-hidden="true"
-            style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
-            {homeBannerPhotos.map(photo => <img key={photo} src={photo} alt="" draggable={false} />)}
-          </div>
-          <div className="home-banner-copy">
-            <span className="eyebrow">THE TOEIC LAB</span>
-            <h2>Chào mừng, {user.name.split(" ").pop()}!</h2>
-            <p>
-              Mỗi buổi học là một bước tiến.
-              <br />
-              Cùng theo dõi và kết nối hành trình học tập.
-            </p>
-            <span className="herobadge">
-              Quản lý lớp học · Bài tập · Kết quả học tập
-            </span>
-          </div>
-          <div className="home-banner-controls" aria-label="Điều khiển banner">
-            <button type="button" onClick={() => moveSlide(-1)} aria-label="Ảnh trước">‹</button>
-            <span aria-live="polite">{slide + 1} / {homeBannerPhotos.length}</span>
-            <button type="button" onClick={() => moveSlide(1)} aria-label="Ảnh tiếp theo">›</button>
-          </div>
-        </div>
-      )}
+      {!learning && <HomeBanner name={user.name.split(" ").pop()} />}
       <div className="stats">
         {[
           ["Lớp học", d.classes, "▣"],
