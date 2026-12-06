@@ -988,12 +988,33 @@ def bulk(r, kind, admin_grades=False):
     return JsonResponse({"ok": True, "created": output})
 
 
+@api
+@require_http_methods(["POST"])
+def admin_bulk_accounts(r):
+    blocked = guard(r)
+    if blocked is not None:
+        return blocked
+    if not is_system_admin(r.user):
+        return denied()
+    if r.content_type != "multipart/form-data":
+        raise ValidationError("Hãy tải lên tệp Excel.")
+    return bulk_accounts(r, admin=True)
+
+
 @transaction.atomic
-def bulk_accounts(r):
+def bulk_accounts(r, admin=False):
     allowed = {choice["value"] for choice in account_import_roles(r.user)}
     if not allowed:
         return denied()
+    branch = r.user.branch
     preview = False
+    if admin:
+        branch_id = r.POST.get("branch", "")
+        if not branch_id.isascii() or not branch_id.isdecimal() or len(branch_id) > 18:
+            raise ValidationError("Chọn chi nhánh đang hoạt động.")
+        branch = Branch.objects.select_for_update().filter(pk=int(branch_id), is_active=True).first()
+        if branch is None:
+            raise ValidationError("Chọn chi nhánh đang hoạt động.")
     if r.content_type == "multipart/form-data":
         role = r.POST.get("role")
         if role not in allowed:
@@ -1024,7 +1045,7 @@ def bulk_accounts(r):
         if account.email in emails:
             raise ValidationError(f"Dòng {number}: Email bị trùng trong danh sách.")
         emails.add(account.email)
-        account.branch = r.user.branch
+        account.branch = branch
         account.created_by = r.user
         validate_active_parents(account)
         accounts.append(account)

@@ -374,7 +374,8 @@ function toggleMenu(title) {
 
   if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
     renderWelcome={() => <HomeBanner name={user.name?.trim().split(/\s+/).pop() || "Super Admin"} />}
-    renderRecords={props => <Records key={props.kind} {...props} />} />;
+    renderRecords={props => <Records key={props.kind} {...props} />}
+    renderAccountImport={props => <Editor {...props} />} />;
 
   const visibleMenus = roleMenus
     .filter(menu => menu.roles.includes(user.role))
@@ -1890,7 +1891,8 @@ function Editor({ spec, user, run, notify, done }) {
     E("");
     try {
       form.set("action", pending ? "create" : "validate");
-      const result = await api("bulk/accounts/", form);
+      const endpoint = spec.branches ? "super-admin/accounts/bulk/" : "bulk/accounts/";
+      const result = await api(endpoint, form);
       if (pending) {
         SEC(result.created);
         setPending(null);
@@ -2041,6 +2043,15 @@ function Editor({ spec, user, run, notify, done }) {
       {accountImport ? (
         <>
           <div hidden={Boolean(pending)}>
+            {spec.branches && (
+              <label>
+                Chi nhánh
+                <select name="branch" required={!pending} defaultValue="">
+                  <option value="" disabled hidden>Chọn chi nhánh</option>
+                  {spec.branches.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            )}
             {spec.roles.length === 1 ? (
               <>
                 <label>
@@ -2073,7 +2084,10 @@ function Editor({ spec, user, run, notify, done }) {
             <p>
               Tạo {pending.count} tài khoản vai trò <strong>
                 {spec.roles.find(({ value }) => value === pending.form.get("role"))?.label}
-              </strong> từ tệp <strong>{pending.form.get("file").name}</strong>?
+              </strong>
+              {spec.branches && (
+                <> tại <strong>{spec.branches.find(({ id }) => String(id) === pending.form.get("branch"))?.name}</strong></>
+              )} từ tệp <strong>{pending.form.get("file").name}</strong>?
             </p>
           )}
         </>

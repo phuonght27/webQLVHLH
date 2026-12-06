@@ -26,11 +26,11 @@ const overviewNumber = new Intl.NumberFormat('vi-VN');
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const display=value=>value===null||value===undefined||value===''?'—':typeof value==='boolean'?value?'Có':'Không':String(value);
 const fieldLabels={username:'Mã tài khoản',is_active:'Đang hoạt động',branch:'Chi nhánh',teacher:'Giáo viên phụ trách',id:'ID',role:'Vai trò',created_at:'Ngày tạo',updated_at:'Ngày cập nhật',archived_at:'Ngày lưu trữ',submitted_at:'Thời điểm nộp',late_override:'Ngoại lệ nộp muộn',invalid:'Không hợp lệ',edited:'Đã chỉnh sửa',content:'Nội dung',review_note:'Lý do xét duyệt',status:'Trạng thái'};
-function Modal({title,close,children}) {return <div className="overlay"><section className="modal sa-modal" role="dialog" aria-modal="true" aria-label={title}><button className="close" aria-label="Đóng" onClick={close}>×</button><h2>{title}</h2>{children}</section></div>;}
+function Modal({title,ariaLabel = title,close,children}) {return <div className="overlay"><section className="modal sa-modal" role="dialog" aria-modal="true" aria-label={ariaLabel}><button className="close" aria-label="Đóng" onClick={close}>×</button>{title && <h2>{title}</h2>}{children}</section></div>;}
 
 const sharedKinds = ["courses", "shifts", "classes", "schedules", "assignments", "submissions", "accounts", "grades"];
 
-export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,configuration,reloadSite}) {
+export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,renderAccountImport,configuration,reloadSite}) {
  const [expandedGroups,setExpandedGroups]=useState({});
  const [filtersOpen,setFiltersOpen]=useState(false);
  const [historyKind,setHistoryKind]=useState(null);
@@ -75,6 +75,10 @@ export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,co
  async function openShared(spec) {
    if (spec.type === "edit") {
      await edit(spec.id ? { id: spec.id } : null);
+     return;
+   }
+   if (spec.type === "bulk" && spec.kind === "accounts") {
+     setModal({ ...spec, branches: branches.filter(item => item.active) });
      return;
    }
    if (spec.type === "password") {
@@ -204,7 +208,10 @@ export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,co
  {modal && ['grade-entry','grade-single-add'].includes(modal.type) && <Modal title="Quản lý điểm" close={() => setModal(null)}>
    {modal.type === 'grade-entry' ? <GradeEntry admin notify={notify} done={() => changed()} /> : <GradeSingleAdd admin notify={notify} done={() => changed()} />}
  </Modal>}
- {modal&&!['grade-entry','grade-single-add'].includes(modal.type)&&(modal.type==='allocate'?<AllocateAssignment id={modal.row.id} close={()=>setModal(null)} saved={changed}/>:modal.type==='edit'?<Editor kind={kind} modal={modal} close={()=>setModal(null)} saved={changed}/>:<ActionForm kind={modal.kind || kind} modal={modal} close={()=>setModal(null)} saved={changed}/>)}
+ {modal?.type === "bulk" && modal.kind === "accounts" && <Modal ariaLabel="Tạo tài khoản hàng loạt" close={() => setModal(null)}>
+   {renderAccountImport({ spec: modal, user, run, notify, done: () => changed() })}
+ </Modal>}
+ {modal&&!['grade-entry','grade-single-add','bulk'].includes(modal.type)&&(modal.type==='allocate'?<AllocateAssignment id={modal.row.id} close={()=>setModal(null)} saved={changed}/>:modal.type==='edit'?<Editor kind={kind} modal={modal} close={()=>setModal(null)} saved={changed}/>:<ActionForm kind={modal.kind || kind} modal={modal} close={()=>setModal(null)} saved={changed}/>)}
  </div>;
 }
 const auditLabels = {
