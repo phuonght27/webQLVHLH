@@ -115,6 +115,26 @@ class WorkflowTests(TestCase):
         for tab in ("grades", "submissions", "comments"):
             self.assertEqual(len(payload[tab][0]["records"]), 2)
 
+    def test_learning_submission_status_matches_homework(self):
+        self.login(self.student)
+        now = timezone.now()
+        submission = Submission.objects.create(allocation=self.allocation, enrollment=self.member)
+        for deadline, submitted_at, invalid, expected in [
+            (now + timedelta(days=1), None, False, "Chưa nộp"),
+            (now - timedelta(days=1), None, False, "Quá hạn"),
+            (now + timedelta(days=1), now, False, "Đã nộp"),
+            (now - timedelta(days=1), now, False, "Nộp muộn"),
+            (now + timedelta(days=1), now, True, "Không hợp lệ"),
+        ]:
+            with self.subTest(expected=expected):
+                Allocation.objects.filter(pk=self.allocation.pk).update(deadline=deadline)
+                Submission.objects.filter(pk=submission.pk).update(submitted_at=submitted_at, invalid=invalid)
+                homework = self.client.get("/api/homework/").json()["rows"][0]
+                learning = self.client.get("/api/learning-data/").json()["submissions"][0]
+                self.assertEqual(homework["id"], learning["id"])
+                self.assertEqual(homework["status"], expected)
+                self.assertEqual(learning["records"][0]["status"], expected)
+
     def test_unauthenticated_denied(self):
         self.assertEqual(self.client.get("/api/classes/").status_code, 401)
 
