@@ -299,17 +299,17 @@ const roleMenus = [
     key: "grades",
     icon: "▧",
     title: "Quản lý Điểm",
-    roles: ["QLCN", "QLLH", "GV", "HV"],
+    roles: ["QLCN", "QLLH", "GV"],
   },
   {
     key: "learning",
     icon: "⌁",
     title: "Quản lý Dữ liệu Học tập",
-    roles: ["QLCN","QLLH", "GV", "HV"],
+    roles: ["QLCN", "QLLH", "HV"],
     children: [
-      { key: "learning-grades", title: "Điểm các bài kiểm tra", roles: ["QLCN","GV","HV"] },
-      { key: "learning-submissions", title: "Trạng thái nộp bài", roles: ["QLCN","GV","HV"] },
-      { key: "learning-comments", title: "Nhận xét bài tập", roles: ["QLCN","GV","HV"] },
+      { key: "learning-grades", title: "Điểm các bài kiểm tra", roles: ["QLCN", "HV"] },
+      { key: "learning-submissions", title: "Trạng thái nộp bài", roles: ["QLCN", "HV"] },
+      { key: "learning-comments", title: "Nhận xét bài tập", roles: ["QLCN", "HV"] },
     ],
   },
 ];
