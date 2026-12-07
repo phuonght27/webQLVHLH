@@ -61,12 +61,13 @@ export default function RetakeReview() {
     { label: "Thời gian thi sau khi kết thúc khóa học", actual: daysAfter, limit: "Không quá 1 tháng", unit: "ngày", passed: withinOneMonth, note: "Tính từ ngày kết thúc khóa học đến ngày thi thực tế" },
   ];
   const check = () => {
+    const actualScore = Number(form.actualScore);
     let message = "";
     if (loading) message = "Đang tải dữ liệu học viên. Vui lòng chờ.";
     else if (!record) message = "Chưa tra cứu được học viên và lớp học. Vui lòng kiểm tra mã học viên, mã lớp.";
     else if (record.learning?.input_score === null || record.learning?.input_score === undefined) message = "Chưa tìm thấy điểm đầu vào đã nhập của học viên. Vui lòng kiểm tra loại bài kiểm tra đầu vào trong mục Điểm các bài kiểm tra.";
     else if (form.absentSessions === "" || !Number.isInteger(Number(form.absentSessions)) || Number(form.absentSessions) < 0) message = "Vui lòng nhập số buổi nghỉ học là số nguyên không âm.";
-    else if (form.actualScore.trim() === "" || !Number.isFinite(Number(form.actualScore)) || Number(form.actualScore) < 0 || Number(form.actualScore) > 10) message = "Điểm thi thực tế phải nằm trong khoảng 0–10.";
+    else if (form.actualScore.trim() === "" || !Number.isInteger(actualScore * 2) || actualScore < 0 || actualScore > 9) message = "Điểm thi thực tế phải từ 0.0 đến 9.0, theo bước 0.5.";
     else if (!form.examDate) message = "Vui lòng nhập ngày thi thực tế.";
     else if (!form.reviewDate) message = "Vui lòng nhập ngày xét yêu cầu học lại.";
     else if (form.examDate >= form.reviewDate) message = "Ngày thi thực tế phải trước ngày xét yêu cầu học lại.";
@@ -161,7 +162,7 @@ export default function RetakeReview() {
       <div className={"retake-lookup-message" + (error ? " error" : "")} role="status">{loading ? "Đang tra cứu thông tin học viên…" : error || (choices.length > 1 && !form.classCode ? "Học viên thuộc nhiều lớp. Vui lòng chọn lớp học." : record ? "Đã tìm thấy học viên và cập nhật thông tin học tập." : "Thông tin sẽ tự động cập nhật sau khi nhập mã học viên.")}</div>
     </div>
     <div className="retake-panel"><div className="retake-panel-title"><span className="retake-step">02</span><div><h3>Thông tin học tập</h3></div></div>
-      <div className="retake-metrics">{metrics.map(([title,value,unit])=><div className="retake-metric" key={title}><span className="retake-metric-label">{title}{(title === "Số buổi nghỉ học" || title === "Điểm thi thực tế") && <em className="retake-required"> *</em>}</span>{title === "Số buổi nghỉ học" ? <input aria-label={title} type="number" min="0" step="1" required value={form.absentSessions} onChange={e=>{update("absentSessions",e.target.value);setValidation("");}} placeholder="Nhập số buổi" /> : title === "Điểm thi thực tế" ? <input aria-label={title} type="number" min="0" max="10" step="0.5" required value={form.actualScore} onChange={e=>{update("actualScore",e.target.value);setValidation("");}} placeholder="Nhập điểm (0–10)" /> : <strong>{value === null || value === undefined || !Number.isFinite(value) ? "—" : value}<small> {unit}</small></strong>}</div>)}</div>
+      <div className="retake-metrics">{metrics.map(([title,value,unit])=><div className="retake-metric" key={title}><span className="retake-metric-label">{title}{(title === "Số buổi nghỉ học" || title === "Điểm thi thực tế") && <em className="retake-required"> *</em>}</span>{title === "Số buổi nghỉ học" ? <input aria-label={title} type="number" min="0" step="1" required value={form.absentSessions} onChange={e=>{update("absentSessions",e.target.value);setValidation("");}} placeholder="Nhập số buổi" /> : title === "Điểm thi thực tế" ? <input aria-label={title} type="number" min="0" max="9" step="0.5" required value={form.actualScore} onChange={e=>{update("actualScore",e.target.value);setValidation("");}} placeholder="Nhập điểm (0.0–9.0)" /> : <strong>{value === null || value === undefined || !Number.isFinite(value) ? "—" : value}<small> {unit}</small></strong>}</div>)}</div>
       {record?.learning?.grades?.length > 0 && <div className="retake-grades"><strong>Điểm kiểm tra đã ghi nhận</strong><div>{record.learning.grades.map((g,i)=><span key={i}>{g.exam_type}: <b>{g.overall}</b> ({g.date})</span>)}</div></div>}
     </div>
     <div className="retake-panel"><div className="retake-panel-title"><span className="retake-step">03</span><div><h3>Ghi chú và kiểm tra</h3><p>Ghi nhận thông tin bổ sung trước khi xét yêu cầu.</p></div></div>
