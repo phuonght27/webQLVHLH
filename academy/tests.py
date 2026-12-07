@@ -83,6 +83,38 @@ class WorkflowTests(TestCase):
         d.update(kw)
         return d
 
+    def test_learning_data_is_private_to_student_in_shared_class(self):
+        classmate = Enrollment.objects.create(classroom=self.classroom, student=self.stranger)
+        for member, score, comment in [
+            (self.member, 6, "Nhận xét dành cho học viên thứ nhất"),
+            (classmate, 8, "Nhận xét dành cho học viên thứ hai"),
+        ]:
+            Grade.objects.create(
+                enrollment=member, exam_type=self.exam, exam_date=timezone.localdate(),
+                listening=score, reading=score, speaking=score, writing=score,
+            )
+            submission = Submission.objects.create(
+                enrollment=member, allocation=self.allocation, submitted_at=timezone.now(),
+            )
+            Comment.objects.create(submission=submission, author=self.teacher, content=comment)
+
+        for student, score in [(self.student, 6), (self.stranger, 8)]:
+            self.login(student)
+            response = self.client.get("/api/learning-data/")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+            payload = response.json()
+            for tab in ("grades", "submissions", "comments"):
+                self.assertEqual(len(payload[tab]), 1)
+                records = payload[tab][0]["records"]
+                self.assertEqual([record["student_code"] for record in records], [student.username])
+            self.assertEqual(payload["grades"][0]["overall"], score)
+
+        self.login(self.teacher)
+        payload = self.client.get("/api/learning-data/").json()
+        for tab in ("grades", "submissions", "comments"):
+            self.assertEqual(len(payload[tab][0]["records"]), 2)
+
     def test_unauthenticated_denied(self):
         self.assertEqual(self.client.get("/api/classes/").status_code, 401)
 

@@ -1,9 +1,11 @@
 from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from .models import Grade, Allocation, Submission, Comment, Enrollment
 from .services import scoped
 from .views import api, guard
 
+@never_cache
 @api
 @require_GET
 def learning_summary(request):
@@ -45,6 +47,8 @@ def learning_summary(request):
     allocations = scoped(Allocation, request.user).filter(
         deleted_at=None, archived_at=None
     ).select_related("classroom__course", "session", "assignment")
+    if request.user.role == "HV":
+        allocations = allocations.filter(classroom_id__in=member_by_class)
     submissions = scoped(Submission, request.user).filter(
         deleted_at=None
     ).select_related("enrollment__student", "allocation")
