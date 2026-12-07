@@ -1,7 +1,8 @@
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
-from .models import Grade, Allocation, Submission, Comment, Enrollment
+from .homework import allocation_submission_status, visible_allocations
+from .models import Grade, Submission, Comment, Enrollment
 from .services import scoped
 from .views import api, guard
 
@@ -38,15 +39,13 @@ def learning_summary(request):
         grade_items.append(item)
 
     members = list(scoped(Enrollment, request.user).filter(
-        deleted_at=None, left_at=None
+        deleted_at=None
     ).select_related("student", "classroom__course"))
     member_by_class = {}
     for e in members:
         member_by_class.setdefault(e.classroom_id, []).append(e)
 
-    allocations = scoped(Allocation, request.user).filter(
-        deleted_at=None, archived_at=None
-    ).select_related("classroom__course", "session", "assignment")
+    allocations = visible_allocations(request.user)
     if request.user.role == "HV":
         allocations = allocations.filter(classroom_id__in=member_by_class)
     submissions = scoped(Submission, request.user).filter(
@@ -69,9 +68,9 @@ def learning_summary(request):
         remarks = []
         for e in member_by_class.get(cl.pk, []):
             sub = sub_map.get((a.pk, e.pk))
-            status = str(sub.status) if sub else (
-                "Quá hạn" if timezone.now() > a.deadline else "Chưa nộp"
-            )
+            if request.user.role != "HV" and e.left_at and not (sub and sub.submitted_at):
+                continue
+            status = allocation_submission_status(a, sub)
             record = {
                 "student": e.student.full_name, "student_code": e.student.username,
                 "status": status, "submitted_at": timezone.localtime(sub.submitted_at).strftime("%d/%m/%Y %H:%M") if sub and sub.submitted_at else "",
