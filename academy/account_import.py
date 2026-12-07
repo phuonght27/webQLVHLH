@@ -6,6 +6,7 @@ from zipfile import BadZipFile, ZipFile
 from django.core.exceptions import ValidationError
 from python_calamine import CalamineError, CalamineWorkbook
 
+from .admin_access import is_system_admin
 from .models import Account
 
 
@@ -24,11 +25,16 @@ ACCOUNT_HEADERS = {
 
 
 def account_import_roles(user):
-    allowed = {"QLCN": ("QLLH", "GV"), "QLLH": ("HV",)}
+    if is_system_admin(user):
+        roles = ("QLLH", "GV", "HV")
+    elif user.branch_id:
+        roles = {"QLCN": ("QLLH", "GV"), "QLLH": ("HV",)}.get(user.role, ())
+    else:
+        roles = ()
     return [
         {"value": code, "label": label}
         for code, label in Account.ROLE
-        if code in allowed.get(user.role, ()) and user.branch_id
+        if code in roles
     ]
 
 
