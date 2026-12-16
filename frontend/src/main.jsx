@@ -1126,7 +1126,8 @@ function HomeBanner() {
         <div className="home-poster-track"
           style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
           {homePosters.map(({ image, alt, title, description }, index) => (
-            <article className="home-poster-slide" key={image} aria-hidden={index !== slide}>
+            <article className="home-poster-slide" key={image} aria-hidden={index !== slide}
+              style={{ "--poster-image": `url("${image}")` }}>
               <img src={image} alt={alt || ""} draggable={false} />
               {title && <div className="home-poster-copy">
                 <span>The Toeic Lab</span>
