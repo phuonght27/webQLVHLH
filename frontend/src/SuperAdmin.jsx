@@ -20,8 +20,18 @@ const groups=[
  ['Điểm & Học lại',[['grades','Quản lý điểm','grades'],['exam-types','Loại kiểm tra','grades'],['criteria','Tiêu chí học lại','grades'],['retakes','Yêu cầu học lại','learning'],['retake-check','Tra cứu điều kiện học lại','learning'],['summary','Dữ liệu học tập','learning']]],
  ['Quản trị hệ thống',[['logs','Nhật ký thay đổi','progress'],['configuration','Cấu hình hệ thống','shifts'],['backup','Sao lưu dữ liệu','learning']]],
 ];
+const [accountGroup, classGroup, assignmentGroup, [, gradeAndLearningItems]] = groups;
+const gradeSetup = gradeAndLearningItems.find(([key]) => key === 'exam-types');
+const learningItems = gradeAndLearningItems.filter(([key]) => key !== 'grades' && key !== 'exam-types');
+const sidebarGroups = [
+  ['Quản lý tài khoản', [accountGroup[1][0]]],
+  classGroup,
+  assignmentGroup,
+  ['Quản lý Điểm', [['grades', 'Danh sách điểm', 'grades'], gradeSetup]],
+  ['Quản lý Dữ liệu Học tập', learningItems],
+];
 const groupIcons=['accounts','class-group','assignments','grades','learning'];
-const labels={overview:'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t]))};
+const labels={overview:'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t])),grades:'Quản lý Điểm'};
 const overviewNumber = new Intl.NumberFormat('vi-VN');
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const display=value=>value===null||value===undefined||value===''?'—':typeof value==='boolean'?value?'Có':'Không':String(value);
@@ -30,7 +40,7 @@ function Modal({title,close,children}) {return <div className="overlay"><section
 
 const sharedKinds = ["courses", "shifts", "classes", "schedules", "assignments", "submissions", "accounts", "grades"];
 
-export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,configuration,reloadSite}) {
+export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,renderWelcome,renderRecords,configuration,reloadSite}) {
  const [expandedGroups,setExpandedGroups]=useState({});
  const [filtersOpen,setFiltersOpen]=useState(false);
  const [historyKind,setHistoryKind]=useState(null);
@@ -57,7 +67,7 @@ export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,co
      .catch(error => { if (current) setError(error.message); });
    return () => { current = false; };
  }, [filtersOpen, version]);
- function navigate(k,id=null,filter=null){const group=groups.find(([_,items])=>items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function navigate(k,id=null,filter=null){const group=sidebarGroups.find(([_,items])=>items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
  function openFromOverview(key) {
    navigate(key);
    window.scrollTo(0, 0);
@@ -107,22 +117,26 @@ export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,co
    aria-current={kind === "overview" ? "page" : undefined}>
    {(configuration?.center_name || "The Toeic Lab") === "The Toeic Lab" ? <>The <strong>Toeic</strong> Lab</> : configuration.center_name}
  </button>}<button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
- {groups.map(([title,items],index)=>{
+ {sidebarGroups.map(([title,items],index)=>{
+   const isGroup=items.length>1;
    const isActive=items.some(([key])=>key===kind);
    const isExpanded=expandedGroups[title]??isActive;
    const submenuId=`sa-submenu-${index}`;
    return <div key={title} className="sidebar-menu-group sa-nav-group">
      <button type="button" className={`sidebar-parent ${isActive?'selected':''}`} title={title}
-       aria-label={title} aria-expanded={!collapsed&&isExpanded}
-       aria-controls={!collapsed&&isExpanded?submenuId:undefined}
+       aria-label={title} aria-expanded={isGroup?(!collapsed&&isExpanded):undefined}
+       aria-controls={isGroup&&!collapsed&&isExpanded?submenuId:undefined}
+       aria-current={!isGroup&&isActive?'page':undefined}
        onClick={()=>{
+         if(!isGroup){navigate(items[0][0]);return;}
+         if(items[0][0]==='grades' && !isActive){navigate('grades');collapse(false);return;}
          if(collapsed){collapse(false);setExpandedGroups(v=>({...v,[title]:true}));}
          else setExpandedGroups(v=>({...v,[title]:!isExpanded}));
        }}>
        <span className="sidebar-icon"><SidebarIcon name={groupIcons[index]}/></span>
-       {!collapsed&&<><span className="sidebar-label">{title}</span><span className={`sidebar-chevron${isExpanded?' is-expanded':''}`}><SidebarIcon name="chevron"/></span></>}
+       {!collapsed&&<><span className="sidebar-label">{title}</span>{isGroup&&<span className={`sidebar-chevron${isExpanded?' is-expanded':''}`}><SidebarIcon name="chevron"/></span>}</>}
      </button>
-     {!collapsed&&isExpanded&&<div id={submenuId} className="sidebar-submenu">
+     {isGroup&&!collapsed&&isExpanded&&<div id={submenuId} className="sidebar-submenu">
        {items.map(([key,text,icon])=><button type="button" key={key} title={text} aria-label={text} aria-current={kind===key?'page':undefined}
          className={`sidebar-child ${kind===key?'selected':''}`} onClick={()=>navigate(key)}>
          <span className="sidebar-child-icon"><SidebarIcon name={icon}/></span><span className="sidebar-child-label">{text}</span>
@@ -136,11 +150,14 @@ export default function SuperAdmin({user,onLogout,renderWelcome,renderRecords,co
    <h1>{labels[kind]}</h1>
    <div className="sa-identity">
      <div className="sa-identity-text"><b>{user.name}</b><small>Super Admin · Toàn hệ thống</small></div>
-     <span className="avatar" aria-hidden="true">{user.name?.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase() || 'A'}</span>
+     <button type="button" className="avatar sa-profile-trigger" aria-label="Thông tin tài khoản"
+       aria-haspopup="dialog" onClick={onOpenProfile}>
+       {user.avatar ? <img src={user.avatar} alt="" /> : user.name?.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase() || 'A'}
+     </button>
    </div>
  </header>
  <div className="content sa-content">
- {toast&&<div role="status" className="sa-toast">✓ {toast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
+ {(toast||profileToast)&&<div role="status" className="sa-toast">✓ {toast||profileToast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
  {kind==='overview'?<>{renderWelcome()}<SystemOverview version={version} open={openFromOverview}/></>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
  <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}</dl>

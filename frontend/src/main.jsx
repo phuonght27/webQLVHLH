@@ -372,9 +372,84 @@ function toggleMenu(title) {
       />
     );
 
-  if (user.role === "SA") return <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
-    renderWelcome={() => <HomeBanner name={user.name?.trim().split(/\s+/).pop() || "Super Admin"} />}
-    renderRecords={props => <Records key={props.kind} {...props} />} />;
+  const accountModalContent = modal?.type === "profile" ? (
+    <section className="account-info-view">
+      <h2>Thông tin tài khoản</h2>
+      <div className="account-info-avatar">
+        {user.avatar ? (
+          <img src={user.avatar} alt="Ảnh đại diện" />
+        ) : (
+          <div className="account-info-avatar-placeholder" aria-label="Chưa có ảnh đại diện">
+            {user.name?.trim()?.charAt(0) || "👤"}
+          </div>
+        )}
+      </div>
+      <dl className="account-info-list">
+        {[
+          ["Họ và tên", user.name],
+          ["Giới tính", user.gender],
+          ["Mã người dùng", user.code],
+          ["Email", user.email],
+          ["Số điện thoại", user.phone],
+          ["Địa chỉ", user.address],
+          ["Vai trò", user.role_label],
+        ].map(([label, value]) => (
+          <React.Fragment key={label}>
+            <dt>{label}</dt>
+            <dd>{value || "—"}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+      <div className="account-info-actions">
+        <button type="button" onClick={() => M({ type: "edit-profile" })}>
+          <span aria-hidden="true">✎</span> Chỉnh sửa
+        </button>
+        <button type="button" onClick={() => M({ type: "password" })}>
+          <span aria-hidden="true">♙</span> Đổi mật khẩu
+        </button>
+        <button type="button" className="primary" onClick={() => M(null)}>
+          Đóng
+        </button>
+      </div>
+    </section>
+  ) : modal?.type === "edit-profile" ? (
+    <EditProfile
+      user={user}
+      run={run}
+      onCancel={() => M({ type: "profile" })}
+      onSave={(updatedUser) => {
+        U(updatedUser);
+        M({ type: "profile" });
+        notify("Cập nhật thông tin tài khoản thành công!");
+      }}
+    />
+  ) : modal?.type === "password" ? (
+    user.role === "QLLH" ? (
+      <ManagerPassword user={user} notify={notify} done={() => { U(null); M(null); }} />
+    ) : (
+      <Password run={run} user={user} notify={notify} done={() => { U(null); M(null); }} />
+    )
+  ) : null;
+
+  if (user.role === "SA") return (
+    <>
+      <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
+        onOpenProfile={() => { E(""); M({ type: "profile" }); }}
+        profileToast={toast}
+        renderWelcome={() => <HomeBanner name={user.name?.trim().split(/\s+/).pop() || "Super Admin"} />}
+        renderRecords={props => <Records key={props.kind} {...props} />} />
+      {accountModalContent && (
+        <div className="overlay" onMouseDown={e => e.target === e.currentTarget && M(null)}>
+          <div key={modal.type} className="modal" role="dialog" aria-modal="true" onKeyDown={e => { if (e.key === "Escape") M(null); }}
+            aria-label={modal.type === "edit-profile" ? "Chỉnh sửa tài khoản" : modal.type === "password" ? "Đổi mật khẩu" : "Thông tin tài khoản"}>
+            <button type="button" className="close" aria-label="Đóng" onClick={() => M(null)} autoFocus>×</button>
+            {error && <div role="alert" className="alert">{error}</div>}
+            {accountModalContent}
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   const visibleMenus = roleMenus
     .filter(menu => menu.roles.includes(user.role))
@@ -580,66 +655,7 @@ function toggleMenu(title) {
                 }}
                 notify={notify}
               />
-            ) : modal.type === "profile" ? (
-              <section className="account-info-view">
-                <h2>Thông tin tài khoản</h2>
-                <div className="account-info-avatar">
-                  {user.avatar ? (
-                    <img src={user.avatar} alt="Ảnh đại diện" />
-                  ) : (
-                    <div className="account-info-avatar-placeholder" aria-label="Chưa có ảnh đại diện">
-                      {user.name?.trim()?.charAt(0) || "👤"}
-                    </div>
-                  )}
-                </div>
-                <dl className="account-info-list">
-                  {[
-                    ["Họ và tên", user.name],
-                    ["Giới tính", user.gender],
-                    ["Mã người dùng", user.code],
-                    ["Email", user.email],
-                    ["Số điện thoại", user.phone],
-                    ["Địa chỉ", user.address],
-                    ["Vai trò", user.role_label],
-                  ].map(([label, value]) => (
-                    <React.Fragment key={label}>
-                      <dt>{label}</dt>
-                      <dd>{value || "—"}</dd>
-                    </React.Fragment>
-                  ))}
-                </dl>
-                <div className="account-info-actions">
-                  <button type="button" onClick={() => M({ type: "edit-profile" })}>
-                    <span aria-hidden="true">✎</span> Chỉnh sửa
-                  </button>
-                  <button type="button" onClick={() => M({ type: "password" })}>
-                    <span aria-hidden="true">♙</span> Đổi mật khẩu
-                  </button>
-                  <button type="button" className="primary" onClick={() => M(null)}>
-                    Đóng
-                  </button>
-                </div>
-              </section>
-
-            ) : modal.type === "edit-profile" ? (
-              <EditProfile
-                user={user}
-                run={run}
-                onCancel={() => M({ type: "profile" })}
-                onSave={(updatedUser) => {
-                  U(updatedUser);
-                  M({ type: "profile" });
-                  notify("Cập nhật thông tin tài khoản thành công!");
-                }}
-              />
-              
-            ) : modal.type === "password" ? (
-              user.role === "QLLH" ? (
-                <ManagerPassword user={user} notify={notify} done={() => { U(null); M(null); }} />
-              ) : (
-                <Password run={run} user={user} notify={notify} done={() => { U(null); M(null); }} />
-              )
-            ) : (
+            ) : accountModalContent || (
               <Editor
                 spec={modal}
                 user={user}

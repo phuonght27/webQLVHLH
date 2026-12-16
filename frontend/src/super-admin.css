@@ -70,6 +70,20 @@
 
 .sa-app .sa-identity .avatar { flex: 0 0 37px; }
 
+.sa-app .sa-profile-trigger {
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.sa-app .sa-profile-trigger img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .sa-app .sa-content {
   width: 100%;
   max-width: 1480px;
