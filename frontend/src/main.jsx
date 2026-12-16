@@ -18,6 +18,10 @@ import SubmissionProgress from "./SubmissionProgress";
 import welcomePoster from "./home-poster-welcome.webp";
 import practicePoster from "./home-poster-practice.webp";
 import progressPoster from "./home-poster-progress.webp";
+import qualityCard from "./home-card-quality.webp";
+import teamCard from "./home-card-team.webp";
+import resultsCard from "./home-card-results.webp";
+import trustCard from "./home-card-trust.webp";
 const sections = [
   ["⌂", "home", "Trang chủ"],
   ["♙", "accounts", "Quản lý tài khoản"],
@@ -1081,6 +1085,13 @@ const homePosters = [
   { image: progressPoster, title: "Theo dõi tiến độ", description: "Xem kết quả học tập và đặt mục tiêu cho chặng tiếp theo." },
 ];
 
+const homeHighlightCards = [
+  { image: qualityCard, alt: "Chất lượng đào tạo. Giáo trình chuẩn, phương pháp hiệu quả, bám sát đề thi thật." },
+  { image: teamCard, alt: "Đội ngũ chuyên môn. Giảng viên giàu kinh nghiệm, đồng hành sát sao." },
+  { image: resultsCard, alt: "Hiệu quả vượt trội. Lộ trình cá nhân hóa, cam kết cải thiện điểm số." },
+  { image: trustCard, alt: "Uy tín minh bạch. Thông tin rõ ràng, quy trình chuyên nghiệp." },
+];
+
 function HomeBanner() {
   const [slide, setSlide] = useState(0);
   const [dragOffset, setDragOffset] = useState(null);
@@ -1108,42 +1119,49 @@ function HomeBanner() {
     setSlide(current => (current + direction + homePosters.length) % homePosters.length);
   }
   return (
-    <section className="home-poster-carousel" aria-label="Poster The Toeic Lab"
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          moveSlide(event.key === "ArrowLeft" ? -1 : 1);
-        }
-      }}>
-      <div className={"home-poster-frame" + (dragOffset === null ? "" : " is-dragging")}
-        onPointerDown={startDrag}
-        onPointerMove={(event) => {
-          if (drag.current?.id === event.pointerId) setDragOffset(event.clientX - drag.current.x);
-        }}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        onLostPointerCapture={finishDrag}>
-        <div className="home-poster-track"
-          style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
-          {homePosters.map(({ image, alt, title, description }, index) => (
-            <article className="home-poster-slide" key={image} aria-hidden={index !== slide}
-              style={{ "--poster-image": `url("${image}")` }}>
-              <img src={image} alt={alt || ""} draggable={false} />
-              {title && <div className="home-poster-copy">
-                <span>The Toeic Lab</span>
-                <h2>{title}</h2>
-                <p>{description}</p>
-              </div>}
-            </article>
-          ))}
+    <div className="home-poster-layout">
+      <section className="home-poster-carousel" aria-label="Poster The Toeic Lab"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            moveSlide(event.key === "ArrowLeft" ? -1 : 1);
+          }
+        }}>
+        <div className={"home-poster-frame" + (dragOffset === null ? "" : " is-dragging")}
+          onPointerDown={startDrag}
+          onPointerMove={(event) => {
+            if (drag.current?.id === event.pointerId) setDragOffset(event.clientX - drag.current.x);
+          }}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onLostPointerCapture={finishDrag}>
+          <div className="home-poster-track"
+            style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
+            {homePosters.map(({ image, alt, title, description }, index) => (
+              <article className="home-poster-slide" key={image} aria-hidden={index !== slide}
+                style={{ "--poster-image": `url("${image}")` }}>
+                <img src={image} alt={alt || ""} draggable={false} />
+                {title && <div className="home-poster-copy">
+                  <span>The Toeic Lab</span>
+                  <h2>{title}</h2>
+                  <p>{description}</p>
+                </div>}
+              </article>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="home-poster-controls" aria-label="Điều khiển poster">
-        <button type="button" onClick={() => moveSlide(-1)} aria-label="Poster trước">‹</button>
-        <span aria-live="polite">{slide + 1} / {homePosters.length}</span>
-        <button type="button" onClick={() => moveSlide(1)} aria-label="Poster tiếp theo">›</button>
-      </div>
-    </section>
+        <div className="home-poster-controls" aria-label="Điều khiển poster">
+          <button type="button" onClick={() => moveSlide(-1)} aria-label="Poster trước">‹</button>
+          <span aria-live="polite">{slide + 1} / {homePosters.length}</span>
+          <button type="button" onClick={() => moveSlide(1)} aria-label="Poster tiếp theo">›</button>
+        </div>
+      </section>
+      <section className="home-highlight-cards" aria-label="Giới thiệu The Toeic Lab">
+        {homeHighlightCards.map(({ image, alt }) => (
+          <img key={image} src={image} alt={alt} draggable={false} />
+        ))}
+      </section>
+    </div>
   );
 }
 
