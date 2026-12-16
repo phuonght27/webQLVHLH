@@ -680,8 +680,15 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
         onLogin(null);
         notify("Đã đổi mật khẩu. Vui lòng đăng nhập lại.");
       } else if (mode === "login") {
-        const result = await api("auth/login/", d);
-        onLogin(result.user);
+        try {
+          const result = await api("auth/login/", d);
+          onLogin(result.user);
+        } catch (error) {
+          if (error.code !== "password_recovery") throw error;
+          SE(d.email.trim());
+          SH(false);
+          SM("forgot");
+        }
       } else if (mode === "forgot") {
         await api("auth/forgot/", d);
         SE(d.email);
@@ -742,6 +749,7 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
             Email
             <input
               type="email"
+              key={mode}
               name="email"
               defaultValue={email}
               placeholder="Nhập email của bạn"
@@ -822,7 +830,10 @@ function Auth({ user, onLogin, run, error, notify, toast }) {
             <label>
               <input type="checkbox" name="remember" /> Ghi nhớ đăng nhập
             </label>
-            <button type="button" onClick={() => SM("forgot")}>
+            <button type="button" onClick={(event) => {
+              SE(event.currentTarget.form.elements.email.value);
+              SM("forgot");
+            }}>
               Quên mật khẩu?
             </button>
           </div>
