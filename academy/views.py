@@ -157,18 +157,32 @@ def auth(r, action):
     d = data(r)
     if action == "login":
         email = d.get("email", "").strip().lower()
-        if throttle("login:" + email):
-            return JsonResponse(
-                {"error": "Thử quá nhiều lần. Vui lòng chờ 15 phút."}, status=429
+        key = hashlib.sha256(("login-failures:" + email).encode()).hexdigest()
+        with transaction.atomic():
+            failures, _ = AuthThrottle.objects.select_for_update().get_or_create(key=key)
+            now = timezone.now()
+            if failures.window_start < now - timedelta(minutes=15):
+                failures.attempts = 0
+                failures.window_start = now
+            if failures.attempts >= 8:
+                return JsonResponse(
+                    {"error": "Thử quá nhiều lần. Vui lòng chờ 15 phút."}, status=429
+                )
+            account = Account.objects.filter(email=email).first()
+            u = authenticate(
+                r,
+                username=account.username if account else email,
+                password=d.get("password", ""),
             )
-        u = Account.objects.filter(email=email).first()
-        u = authenticate(
-            r, username=u.username if u else email, password=d.get("password", "")
-        )
-        if not u:
-            return JsonResponse(
-                {"error": "Email hoặc mật khẩu không đúng."}, status=400
-            )
+            if not u:
+                failures.attempts += 1
+                failures.save(update_fields=["attempts", "window_start"])
+                # Use the same response for unknown and inactive accounts.
+                error = {"error": "Email hoặc mật khẩu không đúng."}
+                if failures.attempts == 6:
+                    error["code"] = "password_recovery"
+                return JsonResponse(error, status=400)
+            failures.delete()
         login(r, u)
         r.session.set_expiry(60 * 60 * 24 * 14 if d.get("remember") else 0)
         LoginSession.objects.create(
