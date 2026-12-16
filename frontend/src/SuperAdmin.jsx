@@ -24,14 +24,15 @@ const [accountGroup, classGroup, assignmentGroup, [, gradeAndLearningItems]] = g
 const gradeSetup = gradeAndLearningItems.find(([key]) => key === 'exam-types');
 const learningItems = gradeAndLearningItems.filter(([key]) => key !== 'grades' && key !== 'exam-types');
 const sidebarGroups = [
+  ['Tổng quan hệ thống', [['system-overview', 'Tổng quan hệ thống', 'home']]],
   ['Quản lý tài khoản', [accountGroup[1][0]]],
   classGroup,
   assignmentGroup,
   ['Quản lý Điểm', [['grades', 'Danh sách điểm', 'grades'], gradeSetup]],
   ['Quản lý Dữ liệu Học tập', learningItems],
 ];
-const groupIcons=['accounts','class-group','assignments','grades','learning'];
-const labels={overview:'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t])),grades:'Quản lý Điểm'};
+const groupIcons=['home','accounts','class-group','assignments','grades','learning'];
+const labels={overview:'Trang chủ','system-overview':'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t])),grades:'Quản lý Điểm'};
 const overviewNumber = new Intl.NumberFormat('vi-VN');
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const display=value=>value===null||value===undefined||value===''?'—':typeof value==='boolean'?value?'Có':'Không':String(value);
@@ -74,7 +75,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
  }
  useEffect(()=>{
   let live=true;setError('');
-  if(shared || ['overview','backup','configuration','summary','retake-check'].includes(kind))return;
+  if(shared || ['overview','system-overview','backup','configuration','summary','retake-check'].includes(kind))return;
   const endpoint=kind==='logs'?`super-admin/logs/?page=${page}&q=${encodeURIComponent(q)}`:`super-admin/${kind}/?page=${page}&branch=${branch}&active=${active}&q=${encodeURIComponent(q)}${relation?`&relation=${relation.relation}&value=${relation.value}`:''}`;
   api(endpoint).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};
  },[kind,branch,q,active,page,relation,version,assignmentSearchVersion,shared]);
@@ -145,7 +146,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
    </div>;
  })}
  </nav><button className="logout" onClick={()=>{if(confirm('Bạn có chắc chắn đăng xuất?'))onLogout();}}><SidebarIcon name="logout"/>{!collapsed&&'Đăng xuất'}</button></aside>
- <main>
+ <main className={kind === "overview" ? "poster-home" : undefined}>
  <header className="sa-header">
    <h1>{labels[kind]}</h1>
    <div className="sa-identity">
@@ -158,7 +159,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
  </header>
  <div className="content sa-content">
  {(toast||profileToast)&&<div role="status" className="sa-toast">✓ {toast||profileToast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
- {kind==='overview'?<>{renderWelcome()}<SystemOverview version={version} open={openFromOverview}/></>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
+ {kind==='overview'?renderWelcome():kind==='system-overview'?<SystemOverview version={version} open={openFromOverview}/>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
  <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}</dl>
  {detail.links?.length>0&&<><h3>Dữ liệu liên quan</h3><div className="sa-links">{detail.links.map((link,i)=><button key={i} onClick={()=>navigate(link.kind,link.id,link.relation?link:null)}>{link.label} →</button>)}</div></>}

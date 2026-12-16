@@ -15,9 +15,9 @@ import LearningData from "./LearningData";
 import RetakeReview from "./RetakeReview";
 import GradeSingleAdd from "./GradeSingleAdd";
 import SubmissionProgress from "./SubmissionProgress";
-import bannerPhoto1 from "./home-banner-1.webp";
-import bannerPhoto2 from "./home-banner-2.webp";
-import bannerPhoto3 from "./home-banner-3.webp";
+import welcomePoster from "./home-poster-welcome.webp";
+import practicePoster from "./home-poster-practice.webp";
+import progressPoster from "./home-poster-progress.webp";
 const sections = [
   ["⌂", "home", "Trang chủ"],
   ["♙", "accounts", "Quản lý tài khoản"],
@@ -436,7 +436,7 @@ function toggleMenu(title) {
       <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
         onOpenProfile={() => { E(""); M({ type: "profile" }); }}
         profileToast={toast}
-        renderWelcome={() => <HomeBanner name={user.name?.trim().split(/\s+/).pop() || "Super Admin"} />}
+        renderWelcome={() => <HomeBanner />}
         renderRecords={props => <Records key={props.kind} {...props} />} />
       {accountModalContent && (
         <div className="overlay" onMouseDown={e => e.target === e.currentTarget && M(null)}>
@@ -567,7 +567,7 @@ function toggleMenu(title) {
   </button>
 </aside>
 
-      <main>
+      <main className={section === "home" ? "poster-home" : undefined}>
         <header>
           <h1>
             {visibleMenus.find(menu => menu.key === section)?.title ||
@@ -609,11 +609,7 @@ function toggleMenu(title) {
           ) : section === "progress" ? (
             <SubmissionProgress refresh={refresh} notify={notify} />
           ) : section === "home" ? (
-            <Dashboard
-              learning={section === "learning"}
-              run={run}
-              user={user}
-            />
+            <HomeBanner />
           ) : section === "learning" && user.role === "QLLH" ? (
             <RetakeReview />
           ) : section.startsWith("learning-") || section === "learning" ? (
@@ -1079,9 +1075,13 @@ function Password({ run, done, user, notify }) {
     </form>
   );
 }
-const homeBannerPhotos = [bannerPhoto1, bannerPhoto2, bannerPhoto3];
+const homePosters = [
+  { image: welcomePoster, alt: "Chào mừng đến với The Toeic Lab. Trung tâm đào tạo TOEIC chuyên sâu, đồng hành cùng bạn chinh phục mục tiêu." },
+  { image: practicePoster, title: "Luyện TOEIC từng ngày", description: "Rèn kỹ năng nghe và đọc qua từng bài tập." },
+  { image: progressPoster, title: "Theo dõi tiến độ", description: "Xem kết quả học tập và đặt mục tiêu cho chặng tiếp theo." },
+];
 
-function HomeBanner({ name }) {
+function HomeBanner() {
   const [slide, setSlide] = useState(0);
   const [dragOffset, setDragOffset] = useState(null);
   const drag = useRef(null);
@@ -1105,199 +1105,47 @@ function HomeBanner({ name }) {
     }
   }
   function moveSlide(direction) {
-    setSlide(current => (current + direction + homeBannerPhotos.length) % homeBannerPhotos.length);
+    setSlide(current => (current + direction + homePosters.length) % homePosters.length);
   }
   return (
-    <div
-      className={"hero home-banner" + (dragOffset === null ? "" : " is-dragging")}
-      onPointerDown={startDrag}
-      onPointerMove={(event) => {
-        if (drag.current?.id === event.pointerId) {
-          setDragOffset(event.clientX - drag.current.x);
+    <section className="home-poster-carousel" aria-label="Poster The Toeic Lab"
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          moveSlide(event.key === "ArrowLeft" ? -1 : 1);
         }
-      }}
-      onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
-      onLostPointerCapture={finishDrag}
-    >
-      <div className="home-banner-track" aria-hidden="true"
-        style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
-        {homeBannerPhotos.map(photo => <img key={photo} src={photo} alt="" draggable={false} />)}
+      }}>
+      <div className={"home-poster-frame" + (dragOffset === null ? "" : " is-dragging")}
+        onPointerDown={startDrag}
+        onPointerMove={(event) => {
+          if (drag.current?.id === event.pointerId) setDragOffset(event.clientX - drag.current.x);
+        }}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onLostPointerCapture={finishDrag}>
+        <div className="home-poster-track"
+          style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
+          {homePosters.map(({ image, alt, title, description }, index) => (
+            <article className="home-poster-slide" key={image} aria-hidden={index !== slide}>
+              <img src={image} alt={alt || ""} draggable={false} />
+              {title && <div className="home-poster-copy">
+                <span>The Toeic Lab</span>
+                <h2>{title}</h2>
+                <p>{description}</p>
+              </div>}
+            </article>
+          ))}
+        </div>
       </div>
-      <div className="home-banner-copy">
-        <span className="eyebrow">THE TOEIC LAB</span>
-        <h2>Chào mừng, {name}!</h2>
-        <p>
-          Mỗi buổi học là một bước tiến.
-          <br />
-          Cùng theo dõi và kết nối hành trình học tập.
-        </p>
-        <span className="herobadge">
-          Quản lý lớp học · Bài tập · Kết quả học tập
-        </span>
+      <div className="home-poster-controls" aria-label="Điều khiển poster">
+        <button type="button" onClick={() => moveSlide(-1)} aria-label="Poster trước">‹</button>
+        <span aria-live="polite">{slide + 1} / {homePosters.length}</span>
+        <button type="button" onClick={() => moveSlide(1)} aria-label="Poster tiếp theo">›</button>
       </div>
-      <div className="home-banner-controls" aria-label="Điều khiển banner">
-        <button type="button" onClick={() => moveSlide(-1)} aria-label="Ảnh trước">‹</button>
-        <span aria-live="polite">{slide + 1} / {homeBannerPhotos.length}</span>
-        <button type="button" onClick={() => moveSlide(1)} aria-label="Ảnh tiếp theo">›</button>
-      </div>
-    </div>
+    </section>
   );
 }
 
-function Dashboard({ learning, run, user }) {
-  const [d, D] = useState(null),
-    [tab, ST] = useState("grades"),
-    [q, Q] = useState("");
-  useEffect(() => {
-    run(async () => D(await api("overview/")));
-  }, []);
-  if (!d) return <p>Đang tải dữ liệu…</p>;
-  return (
-    <>
-      {!learning && <HomeBanner name={user.name.split(" ").pop()} />}
-      <div className="stats">
-        {[
-          ["Lớp học", d.classes, "▣"],
-          ["Học viên trong lớp", d.students, "♧"],
-          ["Bài tập đã giao", d.assignments, "▤"],
-          ["Bài đã nộp", d.submitted, "✓"],
-        ].map(([label, value, icon]) => (
-          <div className="stat" key={label}>
-            <span>{icon}</span>
-            <div>
-              <small>{label}</small>
-              <strong>{value}</strong>
-            </div>
-          </div>
-        ))}
-      </div>
-      {learning ? (
-        <>
-          <div className="tabs">
-            <button
-              className={tab === "grades" ? "active" : ""}
-              onClick={() => ST("grades")}
-            >
-              Điểm bài kiểm tra
-            </button>
-            <button
-              className={tab === "comments" ? "active" : ""}
-              onClick={() => ST("comments")}
-            >
-              Nhận xét bài tập
-            </button>
-          </div>
-          <input
-            className="search"
-            value={q}
-            onChange={(e) => Q(e.target.value)}
-            placeholder="Tìm kiếm thông tin học tập…"
-          />
-          <div className="card">
-            {tab === "grades" ? (
-              <>
-                <h3>Kết quả học tập</h3>
-                <div className="tablewrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Học viên / Lớp",
-                          "Loại kiểm tra",
-                          "Listening",
-                          "Reading",
-                          "Speaking",
-                          "Writing",
-                          "Ngày kiểm tra",
-                          "Ghi chú",
-                          "Overall",
-                        ].map((x) => (
-                          <th key={x}>{x}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.grades
-                        .filter((g) =>
-                          g.values
-                            .join(" ")
-                            .toLowerCase()
-                            .includes(q.toLowerCase()),
-                        )
-                        .map((g) => (
-                          <tr key={g.id}>
-                            {g.values.map((v, i) => (
-                              <td key={i}>{v}</td>
-                            ))}
-                            <td>
-                              <b>{g.extra.Overall}</b>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!d.grades.length && <Empty />}
-              </>
-            ) : (
-              <>
-                <h3>Nhận xét bài tập</h3>
-                {d.comments
-                  .filter((c) =>
-                    Object.values(c)
-                      .join(" ")
-                      .toLowerCase()
-                      .includes(q.toLowerCase()),
-                  )
-                  .map((c, i) => (
-                    <article key={i}>
-                      <b>{c.student}</b>
-                      <small>{c.assignment}</small>
-                      <p>{c.content}</p>
-                    </article>
-                  ))}
-                {!d.comments.length && <Empty />}
-              </>
-            )}
-          </div>
-        </>
-      ) : (
-        <div className="card">
-          <div className="cardhead">
-            <h3>Lịch học sắp tới</h3>
-            <span className="muted">Theo phạm vi được phân công</span>
-          </div>
-          <div className="tablewrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Ngày học</th>
-                  <th>Lớp học</th>
-                  <th>Ca học</th>
-                  <th>Phòng học</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.upcoming.map((s, i) => (
-                  <tr key={i}>
-                    <td>{s.date}</td>
-                    <td>
-                      <b>{s.classroom}</b>
-                    </td>
-                    <td>{s.shift}</td>
-                    <td>{s.room}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!d.upcoming.length && <Empty text="Chưa có lịch học sắp tới" />}
-        </div>
-      )}
-    </>
-  );
-}
 function Empty({ text = "Chưa có dữ liệu" }) {
   return (
     <div className="empty">
