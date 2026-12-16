@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/super-admin/overview/", super_admin.overview),
     path("api/super-admin/configuration/", super_admin.configuration),
     path("api/super-admin/logs/", super_admin.logs),
+    path("api/super-admin/accounts/bulk/", views.admin_bulk_accounts),
     path("api/super-admin/grades/bulk/", views.bulk, {"kind": "grades", "admin_grades": True}),
     path("api/super-admin/backup/", super_admin.backup),
     path("api/super-admin/assignments/<int:pk>/files/", super_admin.assignment_files),
