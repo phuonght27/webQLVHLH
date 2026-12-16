@@ -168,7 +168,7 @@ export default function RetakeReview() {
     <div className="retake-panel"><div className="retake-panel-title"><span className="retake-step">03</span><div><h3>Ghi chú và kiểm tra</h3><p>Ghi nhận thông tin bổ sung trước khi xét yêu cầu.</p></div></div>
       <label className="retake-note">Ghi chú của quản lý lớp học<textarea value={form.note} maxLength={500} onChange={e=>update("note",e.target.value)} placeholder="Nhập ghi chú (nếu có)..." /><span>{form.note.length}/500 ký tự</span></label>
       {validation && <p className="retake-validation" role="alert">{validation}</p>}
-      <div className="retake-actions"><span>Điều kiện kiểm tra hiện theo ngưỡng tham khảo của ảnh mẫu, chưa thay thế quy định chính thức.</span><button type="button" onClick={check}>Kiểm tra điều kiện học lại</button></div>
+      <div className="retake-actions"><button type="button" onClick={check}>Kiểm tra điều kiện học lại</button></div>
     </div>
   </section>;
 }
