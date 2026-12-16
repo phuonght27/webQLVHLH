@@ -2054,9 +2054,7 @@ button.logo-home {
   gap: clamp(10px, 1.5vw, 22px);
 }
 .home-poster-carousel {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 4px;
+  position: relative;
   min-height: 0;
 }
 .home-poster-frame {
@@ -2155,7 +2153,10 @@ button.logo-home {
   text-wrap: pretty;
 }
 .home-poster-controls {
-  justify-self: center;
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  bottom: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2193,9 +2194,8 @@ button.logo-home {
     grid-template-rows: auto minmax(0, min(32dvh, 250px));
     align-content: start;
   }
-  .home-poster-carousel { grid-template-rows: auto auto; }
   .home-poster-frame { aspect-ratio: 822 / 325; height: auto; }
-  .home-poster-controls { gap: 5px; padding: 2px; }
+  .home-poster-controls { right: 5px; bottom: 5px; gap: 5px; padding: 2px; }
   .home-poster-controls button { width: 26px; height: 24px; font-size: 17px; }
   .home-highlight-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
