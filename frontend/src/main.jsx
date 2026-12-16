@@ -579,7 +579,7 @@ function toggleMenu(title) {
               visibleMenus
                 .flatMap(menu => menu.children || [])
                 .find(child => child.key === section)?.title ||
-              "Tổng quan"}
+              "Trang chủ"}
           </h1>
           <button className="profile" onClick={() => M({ type: "profile" })}>
             <span className="avatar">{user.name?.split(" ").pop()?.[0]}</span>
