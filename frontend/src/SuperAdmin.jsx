@@ -24,6 +24,7 @@ const [accountGroup, classGroup, assignmentGroup, [, gradeAndLearningItems]] = g
 const gradeSetup = gradeAndLearningItems.find(([key]) => key === 'exam-types');
 const learningItems = gradeAndLearningItems.filter(([key]) => key !== 'grades' && key !== 'exam-types');
 const sidebarGroups = [
+  ['Trang chủ', [['overview', 'Trang chủ', 'home']]],
   ['Tổng quan hệ thống', [['system-overview', 'Tổng quan hệ thống', 'home']]],
   ['Quản lý tài khoản', [accountGroup[1][0]]],
   classGroup,
@@ -31,7 +32,7 @@ const sidebarGroups = [
   ['Quản lý Điểm', [['grades', 'Danh sách điểm', 'grades'], gradeSetup]],
   ['Quản lý Dữ liệu Học tập', learningItems],
 ];
-const groupIcons=['home','accounts','class-group','assignments','grades','learning'];
+const groupIcons=['home','progress','accounts','class-group','assignments','grades','learning'];
 const labels={overview:'Trang chủ','system-overview':'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t])),grades:'Quản lý Điểm'};
 const overviewNumber = new Intl.NumberFormat('vi-VN');
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
@@ -114,8 +115,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
  }
  const columns = (result?.columns || []).filter(column => kind !== "rooms" || column.name !== "name").slice(0, 5);
  const branchFilterFields=<><label>Chi nhánh<select value={branch} onChange={e=>{setBranch(e.target.value);setPage(1);}}><option value="">Toàn hệ thống</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Hiển thị<select value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="1">Đang hoạt động</option><option value="0">Đã khóa / Lưu trữ</option><option value="all">Tất cả</option></select></label></>;
- return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo">{!collapsed && <button type="button" className="logo logo-home" onClick={() => openFromOverview("overview")}
-   aria-current={kind === "overview" ? "page" : undefined}>
+ return <div className="app sa-app"><aside className={collapsed?'sidebar-collapsed':''}><div className="sidebar-logo">{!collapsed && <button type="button" className="logo logo-home" onClick={() => openFromOverview("overview")}>
    {(configuration?.center_name || "The Toeic Lab") === "The Toeic Lab" ? <>The <strong>Toeic</strong> Lab</> : configuration.center_name}
  </button>}<button className="sidebar-toggle" aria-label={collapsed?"Mở menu":"Thu gọn menu"} onClick={()=>collapse(!collapsed)}><SidebarIcon name="menu"/></button></div><nav className="sidebar-nav" aria-label="Chức năng Super Admin">
  {sidebarGroups.map(([title,items],index)=>{
@@ -129,7 +129,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
        aria-controls={isGroup&&!collapsed&&isExpanded?submenuId:undefined}
        aria-current={!isGroup&&isActive?'page':undefined}
        onClick={()=>{
-         if(!isGroup){navigate(items[0][0]);return;}
+         if(!isGroup){openFromOverview(items[0][0]);return;}
          if(items[0][0]==='grades' && !isActive){navigate('grades');collapse(false);return;}
          if(collapsed){collapse(false);setExpandedGroups(v=>({...v,[title]:true}));}
          else setExpandedGroups(v=>({...v,[title]:!isExpanded}));
