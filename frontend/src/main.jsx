@@ -1410,17 +1410,27 @@ function Records({ kind, user, run, notify, refresh, reload, open, listTools }) 
     [classAction, setClassAction] = useState(null),
     [classActionBusy, setClassActionBusy] = useState(false);
   const branchClassManagement = user.role === "QLCN" && ["classes", "schedules"].includes(kind);
+  const listParams = new URLSearchParams({ q: query, page, archived: archived ? 1 : 0, status });
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) listParams.set(`filter_${name}`, value);
+  }
+  const listUrl = `${kind}/?${listParams}`;
+  const requestKey = JSON.stringify([listUrl, refresh]);
+  const [failedRequest, setFailedRequest] = useState(null);
   useEffect(() => {
     let current = true;
     if (kind !== "accounts") D(null);
     run(async () => {
-      const response = await api(
-        `${kind}/?q=${encodeURIComponent(query)}&page=${page}&archived=${archived ? 1 : 0}&status=${encodeURIComponent(status)}&${new URLSearchParams(Object.fromEntries(Object.entries(filters).map(([k, v]) => ["filter_" + k, v])))}`,
-      );
-      if (current) D(response);
+      try {
+        const response = await api(listUrl);
+        if (current) D({ ...response, requestKey });
+      } catch (error) {
+        if (current && kind === "accounts") setFailedRequest(requestKey);
+        throw error;
+      }
     });
     return () => { current = false; };
-  }, [kind, query, page, archived, refresh, status, JSON.stringify(filters)]);
+  }, [requestKey]);
   async function act(id, action) {
     if (admin) {
       const selected = result.rows.find(row => row.id === id);
@@ -1510,7 +1520,10 @@ if (kind === "grades" && detail?.gradePage) {
     return values.find(v => v === "Active" || v === "Inactive") || "Active";
   };
   const accountStatusColumn = accountColumns.findIndex(c => /trạng thái|status/i.test(c));
-  const rows = result.rows;
+  const accountsLoading = accountMode && result.requestKey !== requestKey;
+  const accountsFailed = accountsLoading && failedRequest === requestKey;
+  const accountLoadMessage = accountsFailed ? "Không tải được danh sách tài khoản." : "Đang tải danh sách tài khoản…";
+  const rows = accountsLoading ? [] : result.rows;
   return (
     <>
       {classAction && <Confirmation title="Xác nhận thao tác"
@@ -1537,7 +1550,7 @@ if (kind === "grades" && detail?.gradePage) {
             </form>
           </div>
           <div className="account-management-buttons">{listTools}
-            <button type="button" onClick={exportRows}>⇩ &nbsp; Xuất CSV</button>
+            <button type="button" disabled={accountsLoading} onClick={exportRows}>⇩ &nbsp; Xuất CSV</button>
             {result.can_write && <button type="button" className="primary" onClick={() => open({type:"edit",kind})}>♙ &nbsp; Thêm tài khoản</button>}
             {result.bulk_roles?.length > 0 && <button type="button" className="primary" onClick={() => open({type:"bulk", kind, roles: result.bulk_roles})}>♙ &nbsp; Tạo hàng loạt</button>}
           </div>
@@ -1595,7 +1608,6 @@ if (kind === "grades" && detail?.gradePage) {
                   value={filters[f.name] || ""}
                   onChange={(e) => {
                     FL({ ...filters, [f.name]: e.target.value });
-                    if (accountMode) SQ(q);
                     P(1);
                   }}
                 >
@@ -1615,7 +1627,6 @@ if (kind === "grades" && detail?.gradePage) {
             value={status}
             onChange={(e) => {
               SS(e.target.value);
-              if (accountMode) SQ(q);
               P(1);
             }}
           >
@@ -1626,7 +1637,7 @@ if (kind === "grades" && detail?.gradePage) {
           </select>
         </label>}
         <span className="muted">
-          {result.total} bản ghi trong phạm vi quyền truy cập
+          {accountsLoading ? accountLoadMessage : `${result.total} ${accountMode ? "tài khoản phù hợp" : "bản ghi trong phạm vi quyền truy cập"}`}
         </span>
         <button
           className="danger"
@@ -1775,8 +1786,8 @@ if (kind === "grades" && detail?.gradePage) {
             </tbody>
           </table>
         </div>
-        {!rows.length && <Empty />}
-        <div className="pagination">
+        {accountsLoading ? <p role="status">{accountLoadMessage}</p> : !rows.length && <Empty text={accountMode ? "Không tìm thấy tài khoản phù hợp" : undefined} />}
+        {!accountsLoading && <div className="pagination">
           <span>
             Trang {page} · Tổng {result.total} bản ghi
           </span>
@@ -1792,7 +1803,7 @@ if (kind === "grades" && detail?.gradePage) {
               ›
             </button>
           </div>
-        </div>
+        </div>}
       </div>
       {detail && (
         <div className="overlay">
