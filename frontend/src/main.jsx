@@ -18,6 +18,7 @@ import SubmissionProgress from "./SubmissionProgress";
 import welcomePoster from "./home-poster-welcome.webp";
 import practicePoster from "./home-poster-practice.webp";
 import progressPoster from "./home-poster-progress.webp";
+import ieltsPoster from "./home-poster-ielts.webp";
 import qualityCard from "./home-card-quality.webp";
 import teamCard from "./home-card-team.webp";
 import resultsCard from "./home-card-results.webp";
@@ -1080,9 +1081,10 @@ function Password({ run, done, user, notify }) {
   );
 }
 const homePosters = [
-  { image: welcomePoster, alt: "Chào mừng đến với The Toeic Lab. Trung tâm đào tạo TOEIC chuyên sâu, đồng hành cùng bạn chinh phục mục tiêu." },
-  { image: practicePoster, title: "Luyện TOEIC từng ngày", description: "Rèn kỹ năng nghe và đọc qua từng bài tập." },
-  { image: progressPoster, title: "Theo dõi tiến độ", description: "Xem kết quả học tập và đặt mục tiêu cho chặng tiếp theo." },
+  { image: welcomePoster, alt: "Trung tâm Tiếng Anh The Toeic Lab" },
+  { image: practicePoster, alt: "Tiếng Anh giao tiếp. Tự tin nói tiếng Anh mỗi ngày." },
+  { image: progressPoster, alt: "Tiếng Anh thiếu nhi. Khơi dậy niềm yêu thích tiếng Anh." },
+  { image: ieltsPoster, alt: "Luyện thi IELTS. Chinh phục mục tiêu điểm số." },
 ];
 
 const homeHighlightCards = [
@@ -1137,15 +1139,9 @@ function HomeBanner() {
           onLostPointerCapture={finishDrag}>
           <div className="home-poster-track"
             style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
-            {homePosters.map(({ image, alt, title, description }, index) => (
-              <article className="home-poster-slide" key={image} aria-hidden={index !== slide}
-                style={{ "--poster-image": `url("${image}")` }}>
-                <img src={image} alt={alt || ""} draggable={false} />
-                {title && <div className="home-poster-copy">
-                  <span>The Toeic Lab</span>
-                  <h2>{title}</h2>
-                  <p>{description}</p>
-                </div>}
+            {homePosters.map(({ image, alt }, index) => (
+              <article className="home-poster-slide" key={image} aria-hidden={index !== slide}>
+                <img src={image} alt={alt} draggable={false} />
               </article>
             ))}
           </div>

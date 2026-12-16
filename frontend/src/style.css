@@ -2059,7 +2059,6 @@ button.logo-home {
 }
 .home-poster-frame {
   position: relative;
-  container-type: size;
   height: 100%;
   overflow: hidden;
   border-radius: 18px;
@@ -2085,72 +2084,12 @@ button.logo-home {
   overflow: hidden;
   isolation: isolate;
 }
-.home-poster-slide::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: #0b2047;
-}
 .home-poster-slide img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: fill;
   pointer-events: none;
-}
-.home-poster-slide:has(.home-poster-copy)::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #061638ed 0%, #061638a8 35%, transparent 77%);
-  pointer-events: none;
-}
-.home-poster-copy {
-  position: absolute;
-  z-index: 1;
-  left: 6cqw;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 42cqw;
-  color: #fff;
-}
-.home-poster-copy > span {
-  display: inline-flex;
-  align-items: center;
-  gap: .8em;
-  color: #c5ecff;
-  font-size: clamp(8px, min(1.25cqw, 3cqh), 15px);
-  font-weight: 700;
-  letter-spacing: .2em;
-  text-transform: uppercase;
-}
-.home-poster-copy > span::after {
-  content: "";
-  width: 4em;
-  height: 2px;
-  background: linear-gradient(90deg, #5fe4ff, transparent);
-}
-.home-poster-copy h2 {
-  margin: .25em 0 .35em;
-  color: #e4f6ff;
-  background: linear-gradient(115deg, #fff 20%, #a1e6ff 75%, #81c8ff);
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-size: clamp(15px, min(5.8cqw, 15cqh), 78px);
-  line-height: 1.03;
-  font-weight: 850;
-  letter-spacing: -.035em;
-  text-wrap: balance;
-}
-.home-poster-copy p {
-  margin: 0;
-  padding-left: .75em;
-  border-left: 2px solid #5fe4ff;
-  color: #eef8ff;
-  font-size: clamp(9px, min(1.75cqw, 4.2cqh), 22px);
-  line-height: 1.35;
-  text-wrap: pretty;
 }
 .home-poster-controls {
   position: absolute;
@@ -2194,7 +2133,7 @@ button.logo-home {
     grid-template-rows: auto minmax(0, min(32dvh, 250px));
     align-content: start;
   }
-  .home-poster-frame { aspect-ratio: 822 / 325; height: auto; }
+  .home-poster-frame { aspect-ratio: 2048 / 684; height: auto; }
   .home-poster-controls { right: 5px; bottom: 5px; gap: 5px; padding: 2px; }
   .home-poster-controls button { width: 26px; height: 24px; font-size: 17px; }
   .home-highlight-cards {
