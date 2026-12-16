@@ -25,6 +25,7 @@ export async function api(path, body, method) {
     .catch(() => ({ error: "Máy chủ không trả về dữ liệu hợp lệ." }));
   if (!response.ok) {
     const error = new Error(formatError(d.error));
+    error.code = d.code;
     if (d.error && typeof d.error === "object" && !Array.isArray(d.error)) {
       error.fieldErrors = Object.fromEntries(
         Object.entries(d.error).map(([field, value]) => [field, formatError(value)]),
