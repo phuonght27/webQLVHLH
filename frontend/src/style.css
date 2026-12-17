@@ -2035,7 +2035,7 @@ button.logo-home {
 .app > main.poster-home {
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 .poster-home > header, .poster-home > footer { flex-shrink: 0; }
 .poster-home > footer { padding-block: 8px; }
@@ -2053,14 +2053,16 @@ button.logo-home {
 }
 .home-poster-layout {
   display: grid;
-  --highlight-size: min(20dvh, 185px);
-  grid-template-rows: minmax(0, 1fr) var(--highlight-size);
+  grid-template-rows: auto auto;
+  align-content: start;
   flex: 1;
   min-height: 0;
   gap: clamp(10px, 1.5vw, 22px);
 }
 .home-poster-carousel {
   position: relative;
+  aspect-ratio: 715 / 216;
+  max-height: 48dvh;
   width: 100%;
   min-width: 0;
   min-height: 0;
@@ -2126,13 +2128,14 @@ button.logo-home {
   place-items: center;
   width: 34px;
   height: 34px;
-  background: #d8eaff55;
+  background: #f2f8ffba;
+  color: #18376b;
   font-size: 24px;
   line-height: 1;
 }
 .home-poster-prev { left: 12px; }
 .home-poster-next { right: 12px; }
-.home-poster-arrow:is(:hover, :focus-visible) { background: #143974dc; }
+.home-poster-arrow:is(:hover, :focus-visible) { background: #fff; }
 .home-poster-dots {
   position: absolute;
   bottom: 8px;
@@ -2158,35 +2161,75 @@ button.logo-home {
 .home-highlight-cards {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 14px);
+  min-width: 0;
+}
+.home-highlight-card {
+  --card-tint: #dcecff;
+  --card-accent: #1773e7;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-items: center;
-  gap: clamp(5px, .75vw, 12px);
-  min-height: 0;
-}
-.home-highlight-cards img {
-  display: block;
-  width: min(100%, var(--highlight-size));
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: contain;
+  min-width: 0;
+  padding: clamp(7px, 1vw, 16px) clamp(5px, .9vw, 14px);
   border-radius: 14px;
+  background: var(--card-tint);
+  color: #111e51;
+  text-align: center;
+  box-shadow: 0 2px 4px #18396912;
+  overflow-wrap: anywhere;
 }
-.home-highlight-cards img:first-child { justify-self: start; }
-.home-highlight-cards img:last-child { justify-self: end; }
+.home-highlight-card:nth-child(2) { --card-tint: #fff3df; --card-accent: #edac1a; }
+.home-highlight-card:nth-child(3) { --card-tint: #efe7ff; --card-accent: #965de8; }
+.home-highlight-card:nth-child(4) { --card-tint: #dceffd; --card-accent: #0697dc; }
+.home-highlight-card:nth-child(5) { --card-tint: #d9f5f7; --card-accent: #00a8bf; }
+.home-highlight-card:nth-child(6) { --card-tint: #fde8f3; --card-accent: #ee5490; }
+.home-highlight-icon {
+  display: block;
+  position: relative;
+  width: clamp(37px, 6vw, 76px);
+  max-width: 100%;
+  aspect-ratio: 1.5;
+  overflow: hidden;
+}
+.home-highlight-icon img {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 200%;
+  max-width: none;
+  height: auto;
+  transform: translateX(-50%);
+  mix-blend-mode: multiply;
+}
+.home-highlight-card h2 {
+  margin: 4px 0 0;
+  color: inherit;
+  font-size: clamp(12px, 1.35vw, 20px);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.home-highlight-card h2::after {
+  content: "";
+  display: block;
+  width: 30px;
+  height: 2px;
+  margin: 8px auto;
+  border-radius: 2px;
+  background: var(--card-accent);
+}
+.home-highlight-card p {
+  margin: 0;
+  font-size: clamp(10px, 1vw, 14px);
+  line-height: 1.3;
+}
 @media (max-width: 650px) {
-  .home-poster-layout {
-    --highlight-size: min(14dvh, 122px);
-    grid-template-rows: auto auto;
-    align-content: start;
-  }
-  .home-poster-frame { aspect-ratio: 2048 / 630; height: auto; }
+  .home-poster-frame { border-radius: 12px; }
   .home-poster-arrow { width: 24px; height: 24px; font-size: 18px; }
   .home-poster-prev { left: 5px; }
   .home-poster-next { right: 5px; }
   .home-poster-dots { bottom: 2px; }
   .home-highlight-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-highlight-cards img:nth-child(3) { justify-self: end; }
-  .home-highlight-cards img:nth-child(4) { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-poster-track { transition: none; }

@@ -1106,12 +1106,12 @@ const homePosters = [
 ];
 
 const homeHighlightCards = [
-  { image: qualityCard, alt: "Chất lượng đào tạo. Giáo trình chuẩn, phương pháp hiệu quả." },
-  { image: instructorsCard, alt: "Giảng viên chất lượng. Đội ngũ giàu kinh nghiệm, đồng hành sát sao." },
-  { image: teamCard, alt: "Đội ngũ chuyên môn. Hỗ trợ học tập và định hướng rõ ràng." },
-  { image: communicationCard, alt: "Rèn luyện giao tiếp tự tin. Thực hành thường xuyên với tình huống thực tế." },
-  { image: resultsCard, alt: "Hiệu quả vượt trội. Ứng dụng phương pháp học hiện đại, đo lường tiến bộ." },
-  { image: pathwayCard, alt: "Lộ trình học cá nhân hóa. Phù hợp với trình độ và mục tiêu TOEIC của bạn." },
+  { image: qualityCard, title: "Chất lượng đào tạo", description: "Giáo trình chuẩn, phương pháp hiệu quả." },
+  { image: instructorsCard, title: "Giảng viên chất lượng", description: "Đội ngũ giàu kinh nghiệm, đồng hành sát sao." },
+  { image: teamCard, title: "Đội ngũ chuyên môn", description: "Hỗ trợ học tập và định hướng rõ ràng." },
+  { image: communicationCard, title: "Rèn luyện giao tiếp tự tin", description: "Thực hành thường xuyên với tình huống thực tế." },
+  { image: resultsCard, title: "Hiệu quả vượt trội", description: "Ứng dụng phương pháp học hiện đại, đo lường tiến bộ." },
+  { image: pathwayCard, title: "Lộ trình học cá nhân hóa", description: "Phù hợp với trình độ và mục tiêu TOEIC của bạn." },
 ];
 
 function HomeBanner() {
@@ -1178,8 +1178,14 @@ function HomeBanner() {
         </div>
       </section>
       <section className="home-highlight-cards" aria-label="Giới thiệu The Toeic Lab">
-        {homeHighlightCards.map(({ image, alt }) => (
-          <img key={image} src={image} alt={alt} draggable={false} />
+        {homeHighlightCards.map(({ image, title, description }) => (
+          <div className="home-highlight-card" key={image}>
+            <span className="home-highlight-icon" aria-hidden="true">
+              <img src={image} alt="" draggable={false} />
+            </span>
+            <h2>{title}</h2>
+            <p>{description}</p>
+          </div>
         ))}
       </section>
     </div>
