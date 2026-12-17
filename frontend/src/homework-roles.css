@@ -96,3 +96,33 @@
   }
   .assignment-list-table td > button { justify-self: start; }
 }
+
+@media (min-width: 761px) {
+  .assignment-list-view--teacher .assignment-list-table th:first-child {
+    width: 42px;
+  }
+
+  .assignment-list-view--teacher .assignment-list-table th:nth-child(2) {
+    width: 24%;
+  }
+
+  .assignment-list-view--teacher .assignment-list-table th:nth-child(6) {
+    width: 112px;
+  }
+
+  .assignment-list-view--teacher .assignment-list-table th:nth-last-child(2) {
+    width: 88px;
+  }
+
+  .assignment-list-view--teacher .assignment-list-table th:last-child {
+    width: 96px;
+  }
+}
+
+.assignment-list-view--teacher .assignment-list-card .assignment-list-table td > button {
+  white-space: nowrap;
+}
+
+.assignment-list-view--teacher .row-action-trigger {
+  gap: 6px;
+}

@@ -297,7 +297,7 @@ const roleMenus = [
     roles: ["QLCN", "QLLH", "GV", "HV"],
     children: [
       { key: "assignments", title: "Danh sách bài tập", icon: "▤", roles: ["QLCN", "GV"] },
-      { key: "progress", title: "Trạng thái bài nộp", icon: "✓", roles: ["QLCN", "GV"] },
+      { key: "progress", title: "Trạng thái bài nộp", icon: "✓", roles: ["QLCN"] },
     ],
   },
   {
