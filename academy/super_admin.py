@@ -284,7 +284,10 @@ def records(r,kind,pk=None):
             SubmissionUpdate.objects.create(allocation=obj.allocation,enrollment=obj.enrollment,author=r.user,reason=reason[:500],previous_status=previous,next_status=obj.status)
         elif kind=='accounts' and action=='password':
             password=payload.get('password','');validate_password(password,obj)
-            obj.set_password(password);obj.must_change_password=not is_system_admin(obj);obj.save()
+            obj.set_password(password)
+            obj.must_change_password = not is_system_admin(obj)
+            obj.imported_initial_password = ""
+            obj.save()
         elif action=='save':
             if kind=='submissions' or (not obj and kind=='sessions'):return denied()
             form=editor(kind,obj,payload)

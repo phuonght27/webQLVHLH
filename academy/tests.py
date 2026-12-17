@@ -324,6 +324,51 @@ class WorkflowTests(TestCase):
         account.save(update_fields=["must_change_password"])
         self.assertNotIn("initial_password_ref", self.client.get(path).json())
 
+    def test_excel_initial_password_can_be_reopened_only_by_creator_until_changed(self):
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        values = {
+            "email": "excel.password.test@gmail.com",
+            "full_name": "Trần Minh Anh",
+            "gender": "Nữ",
+            "phone": "0901234567",
+            "address": "Hà Nội",
+        }
+        self.login(self.manager)
+        with patch("academy.views.read_account_workbook", return_value=[(2, values)]):
+            response = self.client.post("/api/bulk/accounts/", {
+                "file": SimpleUploadedFile("accounts.xlsx", b"stub excel input"),
+                "role": "HV", "action": "create",
+            })
+        self.assertEqual(response.status_code, 200)
+        issued = response.json()["created"][0]["temporary_password"]
+        account = Account.objects.get(email=values["email"])
+        self.assertTrue(account.imported_initial_password)
+        self.assertNotIn(issued, account.imported_initial_password)
+        path = f"/api/accounts/{account.pk}/"
+
+        new_session = Client()
+        new_session.force_login(self.manager)
+        detail = new_session.get(path)
+        self.assertEqual(detail.json()["initial_password"], issued)
+        self.assertIn("no-store", detail["Cache-Control"])
+        self.assertNotIn(issued, new_session.get("/api/accounts/").content.decode())
+
+        self.login(self.admin)
+        detail = self.client.get(path)
+        self.assertEqual(detail.status_code, 200)
+        self.assertNotIn("initial_password", detail.json())
+
+        self.login(account)
+        response = self.post("/api/auth/password/", {
+            "old_password": issued, "password": "NewSecurePassword!72",
+        })
+        self.assertEqual(response.status_code, 200)
+        account.refresh_from_db()
+        self.assertEqual(account.imported_initial_password, "")
+        self.assertNotIn("initial_password", new_session.get(path).json())
+
     def test_submission_and_cancel(self):
         self.login(self.student)
         r = self.post(

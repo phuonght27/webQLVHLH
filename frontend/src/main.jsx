@@ -342,7 +342,7 @@ function App() {
   }
 
   function findInitialPassword(detail) {
-    return initialPasswords.current.get(detail?.initial_password_ref);
+    return detail?.initial_password ?? initialPasswords.current.get(detail?.initial_password_ref);
   }
     
 const [expandedMenus, setExpandedMenus] = useState({});
@@ -1925,7 +1925,9 @@ function Editor({ spec, user, run, notify, done, rememberInitialPassword }) {
       <>
         <h2>Tài khoản đã được tạo</h2>
         <p>
-          Lưu mật khẩu tạm trước khi tải lại trang hoặc đăng xuất.
+          {accountImport
+            ? "Bạn có thể xem lại mật khẩu tạm trong Thông tin chi tiết cho đến khi mật khẩu được đổi."
+            : "Lưu mật khẩu tạm trước khi tải lại trang hoặc đăng xuất."}
         </p>
         {secret.map((s, i) => (
           <p key={i}>

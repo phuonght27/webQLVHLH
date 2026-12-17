@@ -55,6 +55,7 @@ class Account(AbstractUser):
     )
     address = models.CharField("Địa chỉ", max_length=255)
     must_change_password = models.BooleanField(default=True)
+    imported_initial_password = models.TextField(blank=True, default="", editable=False, serialize=False)
     created_by = models.ForeignKey(
         "self",
         null=True,

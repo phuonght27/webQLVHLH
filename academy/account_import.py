@@ -1,9 +1,12 @@
 import re
 import unicodedata
+from base64 import urlsafe_b64encode
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
+from cryptography.fernet import Fernet
 from django.core.exceptions import ValidationError
+from django.utils.crypto import salted_hmac
 from python_calamine import CalamineError, CalamineWorkbook
 
 from .models import Account
@@ -30,6 +33,14 @@ def account_import_roles(user):
         for code, label in Account.ROLE
         if code in allowed.get(user.role, ()) and user.branch_id
     ]
+
+
+def imported_password_cipher(account):
+    # Ties the encrypted password to its creator and the password hash issued at import.
+    key = salted_hmac(
+        "academy.imported-initial-password", f"{account.created_by_id}:{account.password}", algorithm="sha256"
+    ).digest()
+    return Fernet(urlsafe_b64encode(key))
 
 
 def normalize_account_phone(value):

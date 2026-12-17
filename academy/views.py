@@ -4,6 +4,7 @@ import csv, io, json, secrets, hashlib, zipfile
 from datetime import timedelta, datetime, date, time
 from decimal import Decimal
 from functools import wraps
+from cryptography.fernet import InvalidToken
 from django import forms
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.hashers import make_password, check_password
@@ -18,7 +19,7 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_http_methods
-from .account_import import account_import_roles, read_account_workbook
+from .account_import import account_import_roles, imported_password_cipher, read_account_workbook
 from .admin_access import admin_change_reason, is_system_admin
 from .gmail_backend import GmailAPIError
 from .models import *
@@ -227,6 +228,7 @@ def auth(r, action):
         validate_password(d.get("password", ""), r.user)
         r.user.set_password(d["password"])
         r.user.must_change_password = False
+        r.user.imported_initial_password = ""
         r.user.save()
         # Revoke all sessions after password changes; require a fresh login.
         return _invalidate_password_sessions(r, r.user)
@@ -283,6 +285,7 @@ def auth(r, action):
             validate_password(d.get("password", ""), otp.user)
             otp.user.set_password(d["password"])
             otp.user.must_change_password = False
+            otp.user.imported_initial_password = ""
             otp.user.save()
             OTP.objects.filter(user=otp.user).update(used=True)
         return _invalidate_password_sessions(r, otp.user)
@@ -553,7 +556,15 @@ def records(r, kind, pk=None):
         if obj:
             result = row(kind, obj)
             if kind == "accounts":
-                result.update(initial_password_reference(r.user, obj))
+                reference = initial_password_reference(r.user, obj)
+                result.update(reference)
+                if reference and obj.imported_initial_password:
+                    try:
+                        result["initial_password"] = imported_password_cipher(obj).decrypt(
+                            obj.imported_initial_password.encode("ascii")
+                        ).decode("ascii")
+                    except InvalidToken:
+                        pass
                 return JsonResponse(result, headers={"Cache-Control": "private, no-store"})
             if kind in ["assignments", "submissions"]:
                 filt = (
@@ -1028,7 +1039,8 @@ def bulk_accounts(r):
     if not allowed:
         return denied()
     preview = False
-    if r.content_type == "multipart/form-data":
+    excel_import = r.content_type == "multipart/form-data"
+    if excel_import:
         role = r.POST.get("role")
         if role not in allowed:
             return denied()
@@ -1070,6 +1082,9 @@ def bulk_accounts(r):
     for account in accounts:
         password = secrets.token_urlsafe(12)
         account.set_password(password)
+        if excel_import:
+            cipher = imported_password_cipher(account)
+            account.imported_initial_password = cipher.encrypt(password.encode("ascii")).decode("ascii")
         account.save()
         audit(r.user, "bulk_create", account)
         created.append({
