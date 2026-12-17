@@ -1166,10 +1166,15 @@ function HomeBanner() {
             ))}
           </div>
         </div>
-        <div className="home-poster-controls" aria-label="Điều khiển poster">
-          <button type="button" onClick={() => moveSlide(-1)} aria-label="Poster trước">‹</button>
-          <span aria-live="polite">{slide + 1} / {homePosters.length}</span>
-          <button type="button" onClick={() => moveSlide(1)} aria-label="Poster tiếp theo">›</button>
+        <div className="home-poster-controls" role="group" aria-label="Điều khiển poster">
+          <button className="home-poster-arrow home-poster-prev" type="button" onClick={() => moveSlide(-1)} aria-label="Poster trước">‹</button>
+          <button className="home-poster-arrow home-poster-next" type="button" onClick={() => moveSlide(1)} aria-label="Poster tiếp theo">›</button>
+          <div className="home-poster-dots">
+            {homePosters.map(({ image, alt }, index) => (
+              <button key={image} type="button" aria-label={alt} aria-current={index === slide ? "true" : undefined}
+                onClick={() => setSlide(index)} />
+            ))}
+          </div>
         </div>
       </section>
       <section className="home-highlight-cards" aria-label="Giới thiệu The Toeic Lab">
