@@ -2045,6 +2045,11 @@ button.logo-home {
   min-height: 0;
   min-width: 0;
   padding: clamp(10px, 1.65vw, 24px);
+  padding-bottom: clamp(20px, 9dvh, 78px);
+  background:
+    radial-gradient(ellipse 66% 65px at 12% 100%, #9ec8f8 60%, #cde2fa 61% 86%, transparent 87%),
+    radial-gradient(ellipse 63% 72px at 90% 104%, #a7cffb 67%, #d7e8fd 68% 91%, transparent 92%),
+    #f3f7ff;
 }
 .home-poster-layout {
   display: grid;
@@ -2103,36 +2108,53 @@ button.logo-home {
 .home-poster-controls {
   position: absolute;
   z-index: 2;
-  right: 10px;
-  bottom: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 4px;
-  border-radius: 20px;
-  background: #0b20475c;
-  opacity: .65;
-  transition: opacity 160ms ease, background-color 160ms ease;
-  color: #fff;
-  font-size: 13px;
-}
-.home-poster-controls:hover,
-.home-poster-controls:focus-within {
-  background: #0b2047d9;
-  opacity: 1;
+  inset: 0;
+  pointer-events: none;
 }
 .home-poster-controls button {
-  width: 32px;
-  height: 26px;
+  pointer-events: auto;
   padding: 0;
-  border: 1px solid #ffffff36;
+  border: 0;
   border-radius: 50%;
-  background: #ffffff1a;
-  color: inherit;
-  font-size: 20px;
+  color: #fff;
+}
+.home-poster-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #d8eaff55;
+  font-size: 24px;
   line-height: 1;
 }
+.home-poster-prev { left: 12px; }
+.home-poster-next { right: 12px; }
+.home-poster-arrow:is(:hover, :focus-visible) { background: #143974dc; }
+.home-poster-dots {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+}
+.home-poster-dots button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: transparent;
+}
+.home-poster-dots button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbe2ff85;
+}
+.home-poster-dots button[aria-current="true"]::before { background: #fff; }
 .home-highlight-cards {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2158,8 +2180,10 @@ button.logo-home {
     align-content: start;
   }
   .home-poster-frame { aspect-ratio: 2048 / 630; height: auto; }
-  .home-poster-controls { right: 5px; bottom: 5px; gap: 5px; padding: 2px; }
-  .home-poster-controls button { width: 26px; height: 24px; font-size: 17px; }
+  .home-poster-arrow { width: 24px; height: 24px; font-size: 18px; }
+  .home-poster-prev { left: 5px; }
+  .home-poster-next { right: 5px; }
+  .home-poster-dots { bottom: 2px; }
   .home-highlight-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-highlight-cards img:nth-child(3) { justify-self: end; }
   .home-highlight-cards img:nth-child(4) { justify-self: start; }
