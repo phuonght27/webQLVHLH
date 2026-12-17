@@ -20,20 +20,18 @@ const groups=[
  ['Điểm & Học lại',[['grades','Quản lý điểm','grades'],['exam-types','Loại kiểm tra','grades'],['criteria','Tiêu chí học lại','grades'],['retakes','Yêu cầu học lại','learning'],['retake-check','Tra cứu điều kiện học lại','learning'],['summary','Dữ liệu học tập','learning']]],
  ['Quản trị hệ thống',[['logs','Nhật ký thay đổi','progress'],['configuration','Cấu hình hệ thống','shifts'],['backup','Sao lưu dữ liệu','learning']]],
 ];
-const [accountGroup, classGroup, assignmentGroup, [, gradeAndLearningItems]] = groups;
-const gradeSetup = gradeAndLearningItems.find(([key]) => key === 'exam-types');
-const learningItems = gradeAndLearningItems.filter(([key]) => key !== 'grades' && key !== 'exam-types');
+const [accountGroup, [classTitle, classItems], [assignmentTitle, assignmentItems]] = groups;
 const sidebarGroups = [
   ['Trang chủ', [['overview', 'Trang chủ', 'home']]],
   ['Tổng quan hệ thống', [['system-overview', 'Tổng quan hệ thống', 'home']]],
   ['Quản lý tài khoản', [accountGroup[1][0]]],
-  classGroup,
-  assignmentGroup,
-  ['Quản lý Điểm', [['grades', 'Danh sách điểm', 'grades'], gradeSetup]],
-  ['Quản lý Dữ liệu Học tập', learningItems],
+  [classTitle, classItems.filter(([key]) => key !== 'enrollments')],
+  [assignmentTitle, assignmentItems.filter(([key]) => key !== 'allocations' && key !== 'comments')],
+  ['Quản lý Điểm', [['grades', 'Quản lý Điểm', 'grades']]],
+  ['Quản lý Dữ liệu Học tập', [['retake-check', 'Quản lý Dữ liệu Học tập', 'learning']]],
 ];
 const groupIcons=['home','progress','accounts','class-group','assignments','grades','learning'];
-const labels={overview:'Trang chủ','system-overview':'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t])),grades:'Quản lý Điểm'};
+const labels={overview:'Trang chủ','system-overview':'Tổng quan hệ thống',...Object.fromEntries(groups.flatMap(g=>g[1]).map(([k,t])=>[k,t])),grades:'Quản lý Điểm','retake-check':'Quản lý Dữ liệu Học tập'};
 const overviewNumber = new Intl.NumberFormat('vi-VN');
 const date=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const display=value=>value===null||value===undefined||value===''?'—':typeof value==='boolean'?value?'Có':'Không':String(value);
@@ -131,7 +129,6 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
        aria-current={!isGroup&&isActive?'page':undefined}
        onClick={()=>{
          if(!isGroup){openFromOverview(items[0][0]);return;}
-         if(items[0][0]==='grades' && !isActive){navigate('grades');collapse(false);return;}
          if(collapsed){collapse(false);setExpandedGroups(v=>({...v,[title]:true}));}
          else setExpandedGroups(v=>({...v,[title]:!isExpanded}));
        }}>
