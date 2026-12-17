@@ -3,6 +3,10 @@ import { api } from "./api";
 import "./RetakeReview.css";
 import "./RetakeResult.css";
 
+const requiredDateMessages = {
+  examDate: "Vui lòng nhập ngày thi thực tế.",
+  reviewDate: "Vui lòng nhập ngày xét yêu cầu học lại.",
+};
 const empty = { studentCode: "", classCode: "", examDate: "", reviewDate: "", actualScore: "", absentSessions: "" };
 export default function RetakeReview() {
   const [form, setForm] = useState(empty);
@@ -68,8 +72,8 @@ export default function RetakeReview() {
     else if (record.learning?.input_score === null || record.learning?.input_score === undefined) message = "Chưa tìm thấy điểm đầu vào đã nhập của học viên. Vui lòng kiểm tra loại bài kiểm tra đầu vào trong mục Điểm các bài kiểm tra.";
     else if (form.absentSessions === "" || !Number.isInteger(Number(form.absentSessions)) || Number(form.absentSessions) < 0) message = "Vui lòng nhập số buổi nghỉ học là số nguyên không âm.";
     else if (form.actualScore.trim() === "" || !Number.isInteger(actualScore * 2) || actualScore < 0 || actualScore > 9) message = "Điểm thi thực tế phải từ 0.0 đến 9.0, theo bước 0.5.";
-    else if (!form.examDate) message = "Vui lòng nhập ngày thi thực tế.";
-    else if (!form.reviewDate) message = "Vui lòng nhập ngày xét yêu cầu học lại.";
+    else if (!form.examDate) message = requiredDateMessages.examDate;
+    else if (!form.reviewDate) message = requiredDateMessages.reviewDate;
     else if (form.examDate >= form.reviewDate) message = "Ngày thi thực tế phải trước ngày xét yêu cầu học lại.";
     if (message) { setValidation(message); return; }
     setValidation(""); setShowResult(true);
@@ -164,7 +168,7 @@ export default function RetakeReview() {
       <div className="retake-metrics">{metrics.map(([title,value,unit])=><div className="retake-metric" key={title}><span className="retake-metric-label">{title}{(title === "Số buổi nghỉ học" || title === "Điểm thi thực tế") && <em className="retake-required"> *</em>}</span>{title === "Số buổi nghỉ học" ? <input aria-label={title} type="number" min="0" step="1" required value={form.absentSessions} onChange={e=>{update("absentSessions",e.target.value);setValidation("");}} placeholder="Nhập số buổi" /> : title === "Điểm thi thực tế" ? <input aria-label={title} type="number" min="0" max="9" step="0.5" required value={form.actualScore} onChange={e=>{update("actualScore",e.target.value);setValidation("");}} placeholder="Nhập điểm (0.0–9.0)" /> : <strong>{value === null || value === undefined || !Number.isFinite(value) ? "—" : value}<small> {unit}</small></strong>}</div>)}</div>
       {record?.learning?.grades?.length > 0 && <details className="retake-grades"><summary>Điểm kiểm tra đã ghi nhận</summary><div>{record.learning.grades.map((g,i)=><span key={i}>{g.exam_type}: <b>{g.overall}</b> ({g.date})</span>)}</div></details>}
     </div>
-    {validation && <p className="retake-validation" role="alert">{validation}</p>}
+    {validation && <p className={"retake-validation" + (Object.values(requiredDateMessages).includes(validation) ? " rr-red" : "")} role="alert">{validation}</p>}
     <div className="retake-actions"><button type="button" onClick={check}>Kiểm tra điều kiện học lại</button></div>
   </section>;
 }
