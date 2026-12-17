@@ -2048,7 +2048,7 @@ button.logo-home {
 }
 .home-poster-layout {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, min(18dvh, 166px));
+  grid-template-rows: minmax(0, 1fr) minmax(0, min(23dvh, 206px));
   flex: 1;
   min-height: 0;
   gap: clamp(10px, 1.5vw, 22px);
@@ -2137,21 +2137,25 @@ button.logo-home {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
-  gap: clamp(8px, 1.4vw, 20px);
+  gap: clamp(5px, .75vw, 12px);
   min-height: 0;
 }
 .home-highlight-cards img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  min-width: 0;
   min-height: 0;
-  object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
+  place-self: center;
+  border-radius: 14px;
 }
-.home-highlight-cards img:first-child { object-position: left center; }
-.home-highlight-cards img:last-child { object-position: right center; }
+.home-highlight-cards img:first-child { justify-self: start; }
+.home-highlight-cards img:last-child { justify-self: end; }
 @media (max-width: 650px) {
-  .home-highlight-cards img:nth-child(4) { object-position: right center; }
-  .home-highlight-cards img:nth-child(5) { object-position: left center; }
+  .home-highlight-cards img:nth-child(4) { justify-self: end; }
+  .home-highlight-cards img:nth-child(5) { justify-self: start; }
   .home-highlight-cards img:last-child { grid-column: 4; }
   .home-poster-layout {
     grid-template-rows: auto minmax(0, min(32dvh, 250px));
