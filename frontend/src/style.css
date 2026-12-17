@@ -2068,7 +2068,7 @@ button.logo-home {
   flex: none;
   min-width: 0;
   container-type: inline-size;
-  gap: clamp(10px, 1.5vw, 18px);
+  gap: clamp(16px, calc(1.5vw + 6px), 24px);
 }
 .home-poster-carousel {
   position: relative;
