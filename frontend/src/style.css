@@ -2036,26 +2036,31 @@ button.logo-home {
   height: 100dvh;
   min-height: 0;
   overflow-y: auto;
-}
-.poster-home > header, .poster-home > footer { flex-shrink: 0; }
-.poster-home > header {
-  height: auto;
-  min-height: 64px;
-  padding-block: 6px;
-}
-.poster-home > footer { padding-block: 8px; }
-.app .poster-home > .content {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  padding: clamp(10px, 1.65vw, 24px);
-  padding-top: 12px;
-  padding-bottom: clamp(20px, 9dvh, 78px);
   background:
     radial-gradient(ellipse 66% 65px at 12% 100%, #9ec8f8 60%, #cde2fa 61% 86%, transparent 87%),
     radial-gradient(ellipse 63% 72px at 90% 104%, #a7cffb 67%, #d7e8fd 68% 91%, transparent 92%),
     #f3f7ff;
+  background-attachment: local;
+}
+.poster-home > header, .poster-home > footer { flex-shrink: 0; }
+.poster-home > header {
+  height: auto;
+  min-height: 52px;
+  padding-block: 4px;
+}
+.poster-home > header .profile { padding-block: 3px; }
+.poster-home > footer {
+  padding-block: 8px;
+  color: #294568;
+}
+.app .poster-home > .content {
+  display: flex;
+  flex-direction: column;
+  min-height: min-content;
+  min-width: 0;
+  padding: clamp(10px, 1.65vw, 24px);
+  padding-top: 6px;
+  padding-bottom: 12px;
 }
 .home-poster-layout {
   display: flex;
