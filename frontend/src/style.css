@@ -2038,6 +2038,11 @@ button.logo-home {
   overflow-y: auto;
 }
 .poster-home > header, .poster-home > footer { flex-shrink: 0; }
+.poster-home > header {
+  height: auto;
+  min-height: 64px;
+  padding-block: 6px;
+}
 .poster-home > footer { padding-block: 8px; }
 .app .poster-home > .content {
   display: flex;
@@ -2045,6 +2050,7 @@ button.logo-home {
   min-height: 0;
   min-width: 0;
   padding: clamp(10px, 1.65vw, 24px);
+  padding-top: 12px;
   padding-bottom: clamp(20px, 9dvh, 78px);
   background:
     radial-gradient(ellipse 66% 65px at 12% 100%, #9ec8f8 60%, #cde2fa 61% 86%, transparent 87%),
