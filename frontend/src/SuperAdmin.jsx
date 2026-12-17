@@ -171,7 +171,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
  {detail.files&&<FileViewer files={detail.files}/>} {kind==='assignments'&&<UploadAssignment id={detail.id} saved={()=>changed('Đã cập nhật tệp đề bài.')}/>}
  {detail.history?.length>0&&<History rows={detail.history} title="Lịch sử điểm"/>}<History rows={detail.audit||[]} title="Lịch sử quản trị"/>
  </section></>:(
-   <section className="card sa-table" aria-label={labels[kind]}>
+   <section className={kind === "sessions" ? "card sa-table list-layout-card" : "card sa-table"} aria-label={labels[kind]}>
      <div className="sa-list-toolbar">
        <div className="sa-list-search">
          <AssignmentSearch value={searchQuery} onChange={setSearchQuery} onSearch={submitSearch}

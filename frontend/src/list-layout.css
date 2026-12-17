@@ -1,0 +1,79 @@
+.app > main:has(> .content .list-layout-card) {
+  --list-header-height: 68px;
+  --list-header-padding-top: 8px;
+  --list-header-padding-bottom: 8px;
+}
+
+.sa-app > main:has(> .content .list-layout-card) {
+  --list-header-height: 76px;
+  --list-header-padding-top: 12px;
+  --list-header-padding-bottom: 12px;
+}
+
+.app > main:has(> .content > .submission-progress, > .content > .homework > .assignment-list-view) {
+  --list-header-height: 72px;
+  --list-header-padding-top: 16px;
+  --list-header-padding-bottom: 8px;
+}
+
+.app > main:has(> .content .list-layout-card) > header {
+  height: var(--list-header-height);
+  min-height: var(--list-header-height);
+  flex: 0 0 auto;
+  padding-block: var(--list-header-padding-top) var(--list-header-padding-bottom);
+}
+
+.app > main > .content:has(.list-layout-card, > .retake-form) {
+  padding-top: 8px;
+  padding-bottom: 10px;
+}
+
+.app > main > .content:has(.list-layout-card) {
+  min-height: calc(100dvh - var(--list-header-height) - 2px);
+  display: flex;
+  flex-direction: column;
+}
+
+.content > :is(.cm-compact-list, .submission-progress, .homework, .learning-data):has(.list-layout-card),
+.homework > .assignment-list-view,
+.list-layout-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.content :is(.cm-compact-list, .submission-progress, .homework, .learning-data) .list-layout-card {
+  min-width: 0;
+}
+
+.list-layout-card > :is(.pagination, .cm-pagination, .learning-pagination, .assignment-pagination, .progress-pagination) {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.content:has(.list-layout-card) :is(.toolbar, .cm-toolbar, .account-management-toolbar, .grade-management-toolbar, .learning-toolbar),
+.assignment-list-view .assignment-list-tools {
+  margin-bottom: 10px;
+}
+
+.assignment-list-view .assignment-list-tools {
+  margin-top: 0;
+}
+
+.content > .learning-data:has(.list-layout-card) {
+  width: 100%;
+  padding-bottom: 0;
+}
+
+.learning-data:has(.list-layout-card) > h2 {
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
+.learning-data:has(.list-layout-card) > .learning-subtitle {
+  margin: 0 0 8px;
+}
+
+.learning-data > .list-layout-card {
+  margin-bottom: 0;
+}

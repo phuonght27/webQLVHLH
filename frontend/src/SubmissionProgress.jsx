@@ -53,7 +53,6 @@ export default function SubmissionProgress({ refresh, notify, listTools, updateA
     ["Không hợp lệ", "Không hợp lệ", "purple", "Trạng thái kiểm duyệt “Không hợp lệ”."],
   ];
   return <section className="submission-progress" aria-label="Theo dõi trạng thái nộp bài">
-    <p className="progress-description">Theo dõi tình trạng nộp bài của học viên theo lớp học và buổi học.</p>
     {error && <div className="alert" role="alert">{error}<button onClick={load}>Thử lại</button></div>}
     <div className="card progress-selection">
       <label><span>Lớp học thuộc phạm vi quản lý <em>*</em></span><select aria-label="Lớp học thuộc phạm vi quản lý" value={classroom} disabled={loading || !data?.classes.length} onChange={e => { setClassroom(e.target.value); setSession(""); setAllocation(""); }}>
@@ -68,7 +67,7 @@ export default function SubmissionProgress({ refresh, notify, listTools, updateA
     <div className="progress-stats">{stats.map(([raw, title, tone, note]) => <div className={`card progress-stat ${tone}`} key={raw}>
       <div><h3><i />{title}</h3><strong>{scopedRows.filter(r => r.status === raw).length}</strong></div><p>{note}</p>
     </div>)}</div>
-    <div className="card progress-list">
+    <div className="card progress-list list-layout-card">
       <div className="progress-list-header"><h3>Danh sách học viên ({filtered.length})</h3><div className="progress-list-tools">{listTools}
         <AssignmentSearch value={query} onChange={setQuery} onSearch={value => { setSearch(value); setPage(1); }} label="Tìm học viên" placeholder="Tìm kiếm theo mã học viên, họ tên…" />
         <FilterButton open={filterOpen} onToggle={() => showFilters(v => !v)} controls="progress-status-filter" activeCount={status ? 1 : 0} />

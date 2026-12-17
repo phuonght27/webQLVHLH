@@ -1,12 +1,4 @@
 .submission-progress { color: #344057; }
-.app > main:has(> .content > .submission-progress) > header {
-  height: 72px;
-  min-height: 72px;
-  flex: 0 0 72px;
-  padding-top: 16px;
-}
-.app > main > .content:has(> .submission-progress) { padding-top: 8px; }
-.progress-description { color: #7f8ca4; font-size: 13px; line-height: 20px; margin: 0 0 8px; }
 .progress-selection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 16px 35px; align-items: end; padding: 16px 24px; }
 .progress-selection label { position: relative; margin: 0; font-size: 12px; font-weight: 600; gap: 10px; }
 .progress-selection label em { display: inline; margin-left: 3px; }

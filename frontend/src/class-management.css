@@ -1,5 +1,4 @@
 .class-management h2 { color: #21355d; font-size: 22px; margin: 0 0 24px; }
-.app > main > .content:has(> .cm-compact-list) { padding-top: 8px; }
 .cm-toolbar { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
 .cm-toolbar form, .cm-toolbar > div { display: flex; align-items: center; gap: 10px; }
 .cm-toolbar input { width: 320px; max-width: 100%; }

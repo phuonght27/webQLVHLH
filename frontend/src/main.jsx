@@ -15,6 +15,7 @@ import LearningData from "./LearningData";
 import RetakeReview from "./RetakeReview";
 import GradeSingleAdd from "./GradeSingleAdd";
 import SubmissionProgress from "./SubmissionProgress";
+import "./list-layout.css";
 import welcomePoster from "./home-poster-welcome.webp";
 import practicePoster from "./home-poster-practice.webp";
 import progressPoster from "./home-poster-progress.webp";
@@ -1415,6 +1416,7 @@ if (kind === "grades" && detail?.gradePage) {
   const accountMode = kind === "accounts";
   const initialPassword = accountMode && findInitialPassword(detail);
   const gradeMode = kind === "grades";
+  const useListLayout = accountMode || gradeMode || kind === "classes" || kind === "schedules";
   const filterPanelId = accountMode ? "account-filter-panel" : gradeMode ? "grade-filter-panel" : "records-filter-panel";
   const filterButton = <FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls={filterPanelId} activeCount={Object.values(filters).filter(Boolean).length + (status ? 1 : 0)} />;
   const searchForm = <form className="searchform" onSubmit={e => { e.preventDefault(); SQ(q); P(1); }}><input value={q} onChange={e => Q(e.target.value)} placeholder="⌕  Nhập mã, tên hoặc nội dung cần tìm…" /><button className="primary">Tìm</button></form>;
@@ -1560,7 +1562,7 @@ if (kind === "grades" && detail?.gradePage) {
           × Xóa bộ lọc
         </button>
       </div>}
-      <div className={accountMode ? "card list account-management-table" : gradeMode ? "card list grade-management-table" : "card list"}>
+      <div className={`card list${accountMode ? " account-management-table" : gradeMode ? " grade-management-table" : ""}${useListLayout ? " list-layout-card" : ""}`}>
         <div className="tablewrap">
           <table>
             <thead>
