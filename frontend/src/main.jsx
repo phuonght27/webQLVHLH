@@ -19,7 +19,7 @@ import "./list-layout.css";
 import welcomePoster from "./home-poster-welcome.webp";
 import practicePoster from "./home-poster-practice.webp";
 import progressPoster from "./home-poster-progress.webp";
-import ieltsPoster from "./home-poster-ielts.webp";
+import toeicScorePoster from "./home-poster-ielts.webp";
 import personalizedCard from "./home-card-personalized.webp";
 import qualityCard from "./home-card-quality.webp";
 import teamCard from "./home-card-team.webp";
@@ -1104,7 +1104,7 @@ const homePosters = [
   { image: welcomePoster, alt: "Trung tâm Tiếng Anh The Toeic Lab" },
   { image: practicePoster, alt: "Tiếng Anh giao tiếp. Tự tin nói tiếng Anh mỗi ngày." },
   { image: progressPoster, alt: "Tiếng Anh thiếu nhi. Khơi dậy niềm yêu thích tiếng Anh." },
-  { image: ieltsPoster, alt: "Luyện thi IELTS. Chinh phục mục tiêu điểm số." },
+  { image: toeicScorePoster, alt: "Nâng điểm TOEIC hiệu quả." },
 ];
 
 const homeHighlightCards = [
