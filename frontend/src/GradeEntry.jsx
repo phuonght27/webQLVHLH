@@ -98,9 +98,9 @@ export default function GradeEntry({ notify, done, admin = false }) {
           <tbody>
             {availableMembers.map((m, i) => (
               <tr key={m.enrollment}>
-                <td>{i + 1}</td><td>{m.course}</td><td>{m.name}</td><td>{m.student_code}</td><td>{m.class_code}</td>
-                {SKILLS.map(k => <td key={k}><input type="number" min="0" max="10" step="0.5" aria-label={`${k} - ${m.name}`} value={scores[m.enrollment]?.[k] ?? ""} onChange={e => changeScore(m.enrollment, k, e.target.value)} /></td>)}
-                <td><strong>{overall(m.enrollment)}</strong></td>
+                <td data-label="STT">{i + 1}</td><td data-label="Tên khóa học">{m.course}</td><td data-label="Họ và tên">{m.name}</td><td data-label="Mã học viên">{m.student_code}</td><td data-label="Mã lớp">{m.class_code}</td>
+                {SKILLS.map(k => <td key={k} data-label={k[0].toUpperCase() + k.slice(1)}><input type="number" min="0" max="10" step="0.5" aria-label={`${k} - ${m.name}`} value={scores[m.enrollment]?.[k] ?? ""} onChange={e => changeScore(m.enrollment, k, e.target.value)} /></td>)}
+                <td data-label="Điểm overall"><strong>{overall(m.enrollment)}</strong></td>
               </tr>
             ))}
             {!availableMembers.length && <tr><td colSpan="10">{!classroom ? "Chọn mã lớp để hiển thị danh sách học viên." : !options.members.length ? "Lớp chưa có học viên đang học." : examType ? "Tất cả học viên đã có điểm cho bài kiểm tra này." : "Không có học viên cần nhập điểm."}</td></tr>}
