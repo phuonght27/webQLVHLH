@@ -54,3 +54,10 @@
 @media (min-width: 1000px) {
   .retake-form .retake-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+@media (min-width: 1000px) and (min-height: 530px) {
+  .retake-form .retake-panel { padding-bottom: clamp(14px, 2.5vh, 22px); }
+  .retake-form .retake-panel + .retake-panel { margin-top: 10px; }
+  .retake-form .retake-metric { padding-block: clamp(8px, 1.5vh, 12px); }
+  .retake-form .retake-actions { margin-top: 8px; }
+}
