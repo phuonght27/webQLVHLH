@@ -22,7 +22,6 @@ import ieltsPoster from "./home-poster-ielts.webp";
 import qualityCard from "./home-card-quality.webp";
 import teamCard from "./home-card-team.webp";
 import resultsCard from "./home-card-results.webp";
-import trustCard from "./home-card-trust.webp";
 import instructorsCard from "./home-card-instructors.webp";
 import communicationCard from "./home-card-communication.webp";
 import pathwayCard from "./home-card-pathway.webp";
@@ -1107,13 +1106,12 @@ const homePosters = [
 ];
 
 const homeHighlightCards = [
-  { image: qualityCard, alt: "Chất lượng đào tạo. Giáo trình chuẩn, phương pháp hiệu quả, bám sát đề thi thật." },
-  { image: instructorsCard, alt: "Giảng viên chất lượng." },
-  { image: teamCard, alt: "Đội ngũ chuyên môn. Giảng viên giàu kinh nghiệm, đồng hành sát sao." },
-  { image: communicationCard, alt: "Rèn luyện giao tiếp tự tin." },
-  { image: resultsCard, alt: "Hiệu quả vượt trội. Lộ trình cá nhân hóa, cam kết cải thiện điểm số." },
-  { image: pathwayCard, alt: "Lộ trình học cá nhân hóa." },
-  { image: trustCard, alt: "Uy tín minh bạch. Thông tin rõ ràng, quy trình chuyên nghiệp." },
+  { image: qualityCard, alt: "Chất lượng đào tạo. Giáo trình chuẩn, phương pháp hiệu quả." },
+  { image: instructorsCard, alt: "Giảng viên chất lượng. Đội ngũ giàu kinh nghiệm, đồng hành sát sao." },
+  { image: teamCard, alt: "Đội ngũ chuyên môn. Hỗ trợ học tập và định hướng rõ ràng." },
+  { image: communicationCard, alt: "Rèn luyện giao tiếp tự tin. Thực hành thường xuyên với tình huống thực tế." },
+  { image: resultsCard, alt: "Hiệu quả vượt trội. Ứng dụng phương pháp học hiện đại, đo lường tiến bộ." },
+  { image: pathwayCard, alt: "Lộ trình học cá nhân hóa. Phù hợp với trình độ và mục tiêu TOEIC của bạn." },
 ];
 
 function HomeBanner() {
