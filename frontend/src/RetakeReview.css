@@ -30,3 +30,36 @@
 @media (max-width: 750px) {
   .retake-form .retake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.app > main:has(> .content .retake-form) > header {
+  height: 58px;
+  min-height: 58px;
+  flex: 0 0 58px;
+}
+.app > main > .content:has(.retake-form) { padding-block: 6px 8px; }
+.app > main:has(> .content .retake-form) > footer { padding-block: 6px; }
+
+.retake-form { max-width: none; }
+.retake-form .retake-heading { margin: 0 0 4px; }
+.retake-form .retake-panel { padding: 8px 12px; margin-bottom: 0; }
+.retake-form .retake-panel-title { margin-bottom: 6px; }
+.retake-form .retake-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.retake-form .retake-metric { padding: 6px; }
+.retake-form .retake-grades summary { cursor: pointer; font-weight: 650; }
+.retake-form .retake-actions { margin-top: 4px; }
+.retake-form .retake-validation { margin: 4px 0; }
+
+@media (min-width: 1000px) {
+  .retake-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 12px;
+  }
+  .retake-form :is(.retake-heading, .retake-actions, .retake-validation) { grid-column: 1 / -1; }
+  .retake-form .retake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .retake-form .retake-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 999px) {
+  .retake-form .retake-panel + .retake-panel { margin-top: 6px; }
+}
