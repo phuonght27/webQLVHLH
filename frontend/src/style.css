@@ -2110,14 +2110,25 @@ button.logo-home {
   gap: 10px;
   padding: 4px;
   border-radius: 20px;
-  background: #0b2047e8;
+  background: #0b20475c;
+  opacity: .65;
+  transition: opacity 160ms ease, background-color 160ms ease;
   color: #fff;
   font-size: 13px;
+}
+.home-poster-controls:hover,
+.home-poster-controls:focus-within {
+  background: #0b2047d9;
+  opacity: 1;
 }
 .home-poster-controls button {
   width: 32px;
   height: 26px;
   padding: 0;
+  border: 1px solid #ffffff36;
+  border-radius: 50%;
+  background: #ffffff1a;
+  color: inherit;
   font-size: 20px;
   line-height: 1;
 }
