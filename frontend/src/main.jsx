@@ -20,13 +20,13 @@ import welcomePoster from "./home-poster-welcome.webp";
 import practicePoster from "./home-poster-practice.webp";
 import progressPoster from "./home-poster-progress.webp";
 import ieltsPoster from "./home-poster-ielts.webp";
+import personalizedCard from "./home-card-personalized.webp";
 import qualityCard from "./home-card-quality.webp";
 import teamCard from "./home-card-team.webp";
-import resultsCard from "./home-card-results.webp";
+import supportCard from "./home-card-support.webp";
 import instructorsCard from "./home-card-instructors.webp";
-import communicationCard from "./home-card-communication.webp";
+import resultsCard from "./home-card-results.webp";
 import pathwayCard from "./home-card-pathway.webp";
-import anytimeCard from "./home-card-anytime.webp";
 const sections = [
   ["⌂", "home", "Trang chủ"],
   ["♙", "accounts", "Quản lý tài khoản"],
@@ -1108,13 +1108,13 @@ const homePosters = [
 ];
 
 const homeHighlightCards = [
-  { image: qualityCard, title: "Chất lượng đào tạo", description: "Giáo trình chuẩn, phương pháp hiệu quả." },
-  { image: instructorsCard, title: "Giảng viên chất lượng", description: "Đội ngũ giàu kinh nghiệm, đồng hành sát sao." },
-  { image: teamCard, title: "Đội ngũ chuyên môn", description: "Hỗ trợ học tập và định hướng rõ ràng." },
-  { image: communicationCard, title: "Rèn luyện giao tiếp tự tin", description: "Thực hành thường xuyên với tình huống thực tế." },
-  { image: resultsCard, title: "Hiệu quả vượt trội", description: "Ứng dụng phương pháp học hiện đại, đo lường tiến bộ." },
-  { image: pathwayCard, title: "Lộ trình học cá nhân hóa", description: "Phù hợp với trình độ và mục tiêu TOEIC của bạn." },
-  { image: anytimeCard, title: "Học mọi lúc, mọi nơi", description: "Linh hoạt, thuận tiện và dễ dàng tiếp cận." },
+  { image: personalizedCard, title: "Cá nhân hóa" },
+  { image: qualityCard, title: "Chất lượng" },
+  { image: teamCard, title: "Đội ngũ" },
+  { image: supportCard, title: "Đồng hành" },
+  { image: instructorsCard, title: "Giảng viên" },
+  { image: resultsCard, title: "Hiệu quả" },
+  { image: pathwayCard, title: "Lộ trình" },
 ];
 
 function HomeBanner() {
@@ -1181,9 +1181,9 @@ function HomeBanner() {
         </div>
       </section>
       <section className="home-highlight-cards" aria-label="Giới thiệu The Toeic Lab">
-        {homeHighlightCards.map(({ image, title, description }) => (
+        {homeHighlightCards.map(({ image, title }) => (
           <img className="home-highlight-card" key={image} src={image}
-            alt={`${title}. ${description}`} draggable={false} />
+            alt={title} draggable={false} />
         ))}
       </section>
     </div>
