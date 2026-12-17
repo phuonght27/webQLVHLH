@@ -14,7 +14,6 @@ export function statusTone(status) {
 export default function AssignmentList({ rows, user, hasClasses, show, create, edit, remove, allocate, formatDate, listTools }) {
   const student = user.role === "HV", teacher = user.role === "GV";
   const admin = user.role === "SA", canManage = teacher || admin;
-  const compactList = teacher || user.role === "QLCN";
   const [query, setQuery] = useState("");
   const [q, search] = useState(""), [classroom, filterClass] = useState(""), [status, filterStatus] = useState("");
   const [filters, toggleFilters] = useState(false), [page, setPage] = useState(1);
@@ -24,8 +23,8 @@ export default function AssignmentList({ rows, user, hasClasses, show, create, e
     && (!classroom || r.classroom === classroom) && (!status || (student ? r.status === status : status === "edited" ? r.edited : !r.edited)));
   useEffect(() => { setPage(1); }, [q, classroom, status]);
   const total = Math.max(1, Math.ceil(filtered.length / 10)), current = Math.min(page, total), first = (current - 1) * 10;
-  return <section className={['assignment-list-view', teacher && 'assignment-list-view--teacher', compactList && 'assignment-list-view--compact'].filter(Boolean).join(' ')}>
-    <div className="assignment-list-head"><div>{!compactList && <h2>Danh sách bài tập</h2>}<p>{student ? "Bài tập được giao cho các lớp bạn đang hoặc đã học." : admin ? "Quản lý bài tập và bài nộp trên toàn hệ thống." : teacher ? "Quản lý bài tập do bạn tạo và giao; theo dõi bài làm trong các lớp phụ trách." : "Giám sát bài tập và bài nộp. Tạo/giao bài và nhận xét thuộc quyền giáo viên."}</p></div>{canManage && <button className="primary" onClick={create}>＋ Tạo bài tập</button>}</div>
+  return <section className={teacher ? "assignment-list-view assignment-list-view--teacher" : "assignment-list-view"}>
+    <div className="assignment-list-head"><div><p>{student ? "Bài tập được giao cho các lớp bạn đang hoặc đã học." : admin ? "Quản lý bài tập và bài nộp trên toàn hệ thống." : teacher ? "Quản lý bài tập do bạn tạo và giao; theo dõi bài làm trong các lớp phụ trách." : "Giám sát bài tập và bài nộp. Tạo/giao bài và nhận xét thuộc quyền giáo viên."}</p></div>{canManage && <button className="primary" onClick={create}>＋ Tạo bài tập</button>}</div>
     <div className="assignment-list-tools">{listTools}<FilterButton open={filters} onToggle={() => toggleFilters(v => !v)} controls="assignment-filter-panel" activeCount={(classroom ? 1 : 0) + (status ? 1 : 0)} /><AssignmentSearch value={query} onChange={setQuery} onSearch={value => { search(value); setPage(1); }} /><span className="assignment-list-count">{filtered.length} lượt giao bài</span></div>
     {filters && <div id="assignment-filter-panel" role="region" aria-label="Bộ lọc" className="assignment-list-filters filter-panel"><label>Lớp học<select aria-label="Lọc lớp học" value={classroom} onChange={e => filterClass(e.target.value)}><option value="">Tất cả lớp học</option>{classes.map(c => <option key={c}>{c}</option>)}</select></label>
       <label>{student ? "Trạng thái bài nộp" : "Trạng thái bài tập"}<select aria-label="Lọc trạng thái bài tập" value={status} onChange={e => filterStatus(e.target.value)}><option value="">Tất cả</option>{student ? ["Chưa nộp", "Đã nộp", "Quá hạn", "Nộp muộn", "Không hợp lệ"].map(s => <option key={s} value={s}>{s === "Quá hạn" ? "Thiếu bài" : s === "Đã nộp" ? "Đã nộp / Đúng hạn" : s}</option>) : <><option value="edited">Đã chỉnh sửa</option><option value="original">Chưa chỉnh sửa</option></>}</select></label><button type="button" className="danger" onClick={() => { setQuery(""); search(""); filterClass(""); filterStatus(""); setPage(1); }}>Xóa bộ lọc</button></div>}

@@ -16,7 +16,7 @@ function Icon({ name }) {
 }
 function same(left, right) { return String(left) === String(right); }
 
-export default function SubmissionProgress({ refresh, notify, listTools, updateAdminStatus, compact = false }) {
+export default function SubmissionProgress({ refresh, notify, listTools, updateAdminStatus }) {
   const [data, setData] = useState(null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [classroom, setClassroom] = useState(""), [session, setSession] = useState(""), [allocation, setAllocation] = useState("");
   const [query, setQuery] = useState(""), [status, setStatus] = useState(""), [filterOpen, showFilters] = useState(false);
@@ -51,8 +51,7 @@ export default function SubmissionProgress({ refresh, notify, listTools, updateA
     ["Quá hạn", "Thiếu bài", "red", "Chưa có bài nộp tại thời điểm đã quá hạn."],
     ["Không hợp lệ", "Không hợp lệ", "purple", "Trạng thái kiểm duyệt “Không hợp lệ”."],
   ];
-  return <section className={compact ? "submission-progress submission-progress--compact" : "submission-progress"} aria-label="Theo dõi trạng thái nộp bài">
-    {!compact && <h2>Trạng thái nộp bài</h2>}
+  return <section className="submission-progress" aria-label="Theo dõi trạng thái nộp bài">
     <p className="progress-description">Theo dõi tình trạng nộp bài của học viên theo lớp học và buổi học.</p>
     {error && <div className="alert" role="alert">{error}<button onClick={load}>Thử lại</button></div>}
     <div className="card progress-selection">

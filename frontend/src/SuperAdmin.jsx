@@ -25,7 +25,7 @@ const sidebarGroups = [
   ['Trang chủ', [['overview', 'Trang chủ', 'home']]],
   ['Tổng quan hệ thống', [['system-overview', 'Tổng quan hệ thống', 'home']]],
   ['Quản lý tài khoản', [accountGroup[1][0]]],
-  [classTitle, classItems.filter(([key]) => key !== 'enrollments')],
+  [classTitle, classItems.filter(([key]) => key !== 'enrollments' && key !== 'rooms')],
   [assignmentTitle, assignmentItems.filter(([key]) => key !== 'allocations' && key !== 'comments')],
   ['Quản lý Điểm', [['grades', 'Quản lý Điểm', 'grades']]],
   ['Quản lý Dữ liệu Học tập', [['retake-check', 'Quản lý Dữ liệu Học tập', 'learning']]],
