@@ -6,8 +6,10 @@
   padding-top: 16px;
 }
 .app > main > .content:has(> .submission-progress) { padding-top: 4px; }
+.app > main > .content:has(> .submission-progress--compact) { padding-top: 8px; }
 .submission-progress > h2 { margin: 0; font-size: 23px; line-height: 1.25; }
 .progress-description { color: #7f8ca4; font-size: 13px; line-height: 20px; margin: 5px 0 8px; }
+.submission-progress--compact > .progress-description { margin-top: 0; }
 .progress-selection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 16px 35px; align-items: end; padding: 16px 24px; }
 .progress-selection label { position: relative; margin: 0; font-size: 12px; font-weight: 600; gap: 10px; }
 .progress-selection label em { display: inline; margin-left: 3px; }

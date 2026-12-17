@@ -623,12 +623,12 @@ function toggleMenu(title) {
             <ClassManagement key={section} kind={section} user={user} notify={notify} />
           ) : section === "assignments" ? (
             user.role === "QLLH" ? (
-              <SubmissionProgress refresh={refresh} notify={notify} />
+              <SubmissionProgress refresh={refresh} notify={notify} compact />
             ) : (
               <Homework user={user} notify={notify} refresh={refresh} open={M} />
             )
           ) : section === "progress" ? (
-            <SubmissionProgress refresh={refresh} notify={notify} />
+            <SubmissionProgress refresh={refresh} notify={notify} compact />
           ) : section === "home" ? (
             <HomeBanner />
           ) : section === "learning" && user.role === "QLLH" ? (

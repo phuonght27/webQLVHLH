@@ -27,7 +27,7 @@ export default function ClassManagement({ kind, user, notify, listTools }) {
   const [page, setPage] = useState(1), [detail, setDetail] = useState(null), [editor, edit] = useState(null), [action, setAction] = useState(null), [busy, setBusy] = useState(false), [history, showHistory] = useState(false);
   const request = useRef(0);
   const admin = user.role === "SA";
-  const compactCourseList = kind === "courses" && !admin;
+  const compactList = !admin && !detail;
   const catalogue = ["courses", "shifts"].includes(kind), canWrite = !catalogue || user.role === "QLCN" || admin;
   async function load() {
     const id = ++request.current;
@@ -139,7 +139,7 @@ export default function ClassManagement({ kind, user, notify, listTools }) {
         message: kind === "schedules" ? `${archived ? "Khôi phục" : "Chỉ ẩn"} Buổi ${row.number} · ${row.classroom} · ${displayDate(row.date)}? Các buổi khác, bài tập và điểm không thay đổi.` : archived ? "Khôi phục dữ liệu đã lưu trữ?" : !catalogue || row.used ? "Ẩn dữ liệu khỏi danh sách đang hoạt động? Lịch sử và bài tập được giữ lại." : "Bạn có chắc chắn muốn xóa dữ liệu chưa sử dụng này?" })}>{archived ? "↶ Khôi phục" : !catalogue || row.used ? "◉ Ẩn" : "▤ Xóa"}</button>}
     </ActionMenu>;
   }
-  return <div className={compactCourseList ? "class-management cm-course-list" : "class-management"}>
+  return <div className={compactList ? "class-management cm-compact-list" : "class-management"}>
     {error && <div className="alert" role="alert">{error}<button onClick={load}>Thử lại</button></div>}
     {detail ? <>
       <button className="cm-back" onClick={() => setDetail(null)}>← Quay lại</button><h2>Chi tiết lớp học</h2>
@@ -149,7 +149,7 @@ export default function ClassManagement({ kind, user, notify, listTools }) {
         <div className="tablewrap"><table className="compact-stt-table"><thead><tr><th>STT</th><th>Mã học viên</th><th>Tên học viên</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{detail.members.filter(m => history || !m.left).map((member, index) => <tr key={member.id}><td>{index + 1}</td><td>{member.code}</td><td>{member.name}</td><td>{member.left ? "Đã rời lớp" : "Đang học"}</td><td>{!member.left && <button className="danger" disabled={detail.archived || detail.status === "Đã kết thúc"} onClick={() => setAction({ kind: "enrollments", id: member.id, message: `Xóa ${member.name} khỏi danh sách đang học? Lịch sử bài nộp và điểm vẫn được giữ.` })}>Xóa khỏi lớp</button>}{admin && !member.left && <button type="button" disabled={detail.archived || detail.status === "Đã kết thúc"} onClick={() => edit({ type: "replace", row: detail, member })}>Thay học viên</button>}</td></tr>)}</tbody></table></div>
       </div>
     </> : <>
-      {!compactCourseList && <h2>{titles[kind]}</h2>}
+      {!compactList && <h2>{titles[kind]}</h2>}
       <div className="cm-toolbar"><div className="filter-search-tools">{!catalogue && <FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls="class-management-filter-panel" activeCount={Object.values(filters).filter(Boolean).length} />}<form onSubmit={e => { e.preventDefault(); setSearch(query.trim()); }}><input aria-label="Từ khóa tìm kiếm" value={query} onChange={e => setQuery(e.target.value)} placeholder={catalogue ? "⌕  Nhập từ khóa tìm kiếm..." : "⌕  Nhập mã lớp, khóa học hoặc giáo viên..."} /><button className="primary">Tìm</button></form></div>
         <div>{listTools}{canWrite && !archived && <button className="primary" disabled={!options} onClick={() => openEditor(null)}>＋ Tạo {singular[kind]}</button>}<button className={archived ? "primary" : ""} onClick={() => { setRows(null); setArchived(!archived); }} aria-pressed={archived}>♧ {archived && kind === "courses" ? "Danh sách khóa học" : archived ? "Đang lưu trữ" : "Lưu trữ"}</button></div>
       </div>
