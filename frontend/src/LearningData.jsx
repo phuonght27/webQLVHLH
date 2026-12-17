@@ -16,7 +16,7 @@ const submissionStatuses = {
   "Không hợp lệ": "Không hợp lệ",
 };
 const unique = (rows, key) => [...new Set(rows.map(x => String(x[key])))].sort((a,b) => a.localeCompare(b, "vi", {numeric:true}));
-export default function LearningData({ selectedTab = "grades", hideTabs = false }) {
+export default function LearningData({ selectedTab = "grades", hideTabs = false, compactOverview = false }) {
   const [data, setData] = useState(null);
   const [tab, setTab] = useState(selectedTab);
   const [query, setQuery] = useState("");
@@ -60,9 +60,9 @@ export default function LearningData({ selectedTab = "grades", hideTabs = false 
       {!detail.records.length && <p>Chưa có dữ liệu chi tiết.</p>}
     </div>
   </section>;
-  return <section className="learning-data">
+  return <section className={compactOverview ? "learning-data learning-data--compact-overview" : "learning-data"}>
     {!hideTabs && <div className="learning-tabs">{tabs.map(([id,label]) => <button key={id} className={tab===id?"active":""} onClick={() => reset(id)}>{label}</button>)}</div>}
-    <h2>Tổng quan {tabs.find(x=>x[0]===tab)[1].toLowerCase()}</h2><p className="learning-subtitle">{tabs.find(x=>x[0]===tab)[2]}</p>
+    {!compactOverview && <><h2>Tổng quan {tabs.find(x=>x[0]===tab)[1].toLowerCase()}</h2><p className="learning-subtitle">{tabs.find(x=>x[0]===tab)[2]}</p></>}
     <div className="learning-toolbar"><FilterButton open={showFilters} onToggle={()=>setShowFilters(x=>!x)} controls="learning-filter-panel" activeCount={Object.values(filters).filter(Boolean).length}/><form onSubmit={e=>{e.preventDefault();setSearch(query);setPage(1)}}><input placeholder="Tìm kiếm tên khóa học, mã lớp học..." value={query} onChange={e=>setQuery(e.target.value)}/><button className="primary">⌕ Tìm kiếm</button></form></div>
     {showFilters && <div id="learning-filter-panel" role="region" aria-label="Bộ lọc" className="learning-filters filter-panel">{fields.map(([key,label]) => <label key={key}>{label}<select value={filters[key]||""} onChange={e=>{setFilters(f=>({...f,[key]:e.target.value}));setPage(1)}}><option value="">Tất cả</option>{(key === "status" ? Object.keys(submissionStatuses) : unique(rows, key)).map(v => <option key={v} value={v}>{key === "session" ? "Buổi " + v : key === "status" ? submissionStatuses[v] : v}</option>)}</select></label>)}<button type="button" className="danger" onClick={()=>{setFilters({});setPage(1)}}>Xóa bộ lọc</button></div>}
     <div className="learning-panel list-layout-card"><div className="tablewrap"><table><thead><tr>{(tab==="grades"?["STT","Tên khóa học","Mã lớp học","Loại bài kiểm tra","Điểm Overall","Chi tiết"]:tab==="submissions"?["STT","Tên khóa học","Mã lớp học","Buổi học","Trạng thái nộp bài","Chi tiết"]:["STT","Tên khóa học","Mã lớp học","Buổi","Nhận xét","Xem chi tiết"]).map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{visible.map((r,i)=><tr key={r.id}><td>{(page-1)*10+i+1}</td><td>{r.course}</td><td>{r.classroom}</td><td>{tab==="grades"?r.exam:"Buổi "+r.session}</td><td>{tab==="grades"?<strong>{r.overall}</strong>:tab==="submissions"?unique(r.records, "status").map(status => submissionStatuses[status] ?? status).join(", ") || "—":r.preview}</td><td><button onClick={()=>setDetail(r)}>◉ Xem chi tiết</button></td></tr>)}</tbody></table></div>{!visible.length&&<p className="learning-empty">Không có dữ liệu phù hợp.</p>}

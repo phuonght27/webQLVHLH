@@ -77,3 +77,11 @@
 .learning-data > .list-layout-card {
   margin-bottom: 0;
 }
+
+.learning-data--compact-overview {
+  padding-top: 0;
+}
+
+.learning-data--compact-overview > .learning-toolbar {
+  margin-top: 0;
+}

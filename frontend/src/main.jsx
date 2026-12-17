@@ -636,7 +636,7 @@ function toggleMenu(title) {
           ) : section === "learning" && user.role === "QLLH" ? (
             <RetakeReview />
           ) : section.startsWith("learning-") || section === "learning" ? (
-            <LearningData key={section} selectedTab={section === "learning-submissions" ? "submissions" : section === "learning-comments" ? "comments" : "grades"} hideTabs />
+            <LearningData key={section} selectedTab={section === "learning-submissions" ? "submissions" : section === "learning-comments" ? "comments" : "grades"} hideTabs compactOverview={user.role === "QLCN"} />
           ) : (
             <Records
               key={section}
