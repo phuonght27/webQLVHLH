@@ -25,6 +25,7 @@ import resultsCard from "./home-card-results.webp";
 import instructorsCard from "./home-card-instructors.webp";
 import communicationCard from "./home-card-communication.webp";
 import pathwayCard from "./home-card-pathway.webp";
+import anytimeCard from "./home-card-anytime.webp";
 const sections = [
   ["⌂", "home", "Trang chủ"],
   ["♙", "accounts", "Quản lý tài khoản"],
@@ -1112,6 +1113,7 @@ const homeHighlightCards = [
   { image: communicationCard, title: "Rèn luyện giao tiếp tự tin", description: "Thực hành thường xuyên với tình huống thực tế." },
   { image: resultsCard, title: "Hiệu quả vượt trội", description: "Ứng dụng phương pháp học hiện đại, đo lường tiến bộ." },
   { image: pathwayCard, title: "Lộ trình học cá nhân hóa", description: "Phù hợp với trình độ và mục tiêu TOEIC của bạn." },
+  { image: anytimeCard, title: "Học mọi lúc, mọi nơi", description: "Linh hoạt, thuận tiện và dễ dàng tiếp cận." },
 ];
 
 function HomeBanner() {
