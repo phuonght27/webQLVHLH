@@ -2170,4 +2170,58 @@ button.logo-home {
   .home-poster-track { transition: none; }
 }
 
+/* Keep data views inside the available content or dialog width. */
+:is(.app .content, .modal) :is(.tablewrap, .grade-detail-table, .grade-entry-scroll, .progress-table-wrap) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+:is(.app .content, .modal) table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  table-layout: fixed;
+}
+:is(.app .content, .modal) :is(th, td) {
+  min-width: 0;
+  max-width: none;
+  padding-inline: clamp(3px, .65vw, 12px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.app .content, .modal) :is(th, td) :is(.badge, .cm-status, .progress-status, .assignment-status, button, a) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.app .content, .modal) td :is(.rowactions, .cm-row-actions, .grade-management-actions) {
+  flex-wrap: wrap;
+  min-width: 0;
+  white-space: normal;
+}
+:is(.app .content, .modal) :is(input, select, textarea, label) {
+  min-width: 0;
+  max-width: 100%;
+}
+:is(.app .content, .modal) :is(.toolbar, .filters, .cm-toolbar, .learning-toolbar, .assignment-list-tools, .pagination) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+:is(.app .content, .modal) :is(.toolbar, .filters, .cm-toolbar, .learning-toolbar, .assignment-list-tools, .formgrid) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+:is(.app .content, .modal) :is(dd, pre) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.app .content, .modal) pre { white-space: pre-wrap; }
 
+@media (max-width: 650px) {
+  :is(.app .content, .modal) :is(.formgrid, .grade-single-add .grade-single-info) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(.app .content, .modal) :is(th, td) {
+    padding-inline: 3px;
+  }
+}
