@@ -575,7 +575,7 @@ function toggleMenu(title) {
       <main className={section === "home" ? "poster-home" : undefined}>
         <header>
           <h1>
-            {visibleMenus.find(menu => menu.key === section)?.title ||
+            {visibleMenus.find(menu => menu.key === (section === "progress" ? "assignments" : section))?.title ||
               visibleMenus
                 .flatMap(menu => menu.children || [])
                 .find(child => child.key === section)?.title ||
