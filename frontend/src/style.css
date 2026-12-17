@@ -2136,7 +2136,13 @@ button.logo-home {
   min-height: 0;
   object-fit: contain;
 }
+.home-highlight-cards img:nth-child(1) { object-position: left center; }
+.home-highlight-cards img:nth-child(2) { object-position: 33.333% center; }
+.home-highlight-cards img:nth-child(3) { object-position: 66.667% center; }
+.home-highlight-cards img:nth-child(4) { object-position: right center; }
 @media (max-width: 650px) {
+  .home-highlight-cards img:nth-child(odd) { object-position: left center; }
+  .home-highlight-cards img:nth-child(even) { object-position: right center; }
   .home-poster-layout {
     grid-template-rows: auto minmax(0, min(32dvh, 250px));
     align-content: start;
