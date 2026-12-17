@@ -37,8 +37,8 @@
 .cm-modal .cm-field em { display: inline; margin-left: 4px; }
 .cm-modal .cm-field { position: relative; }
 .cm-member-picker { border: 1px solid #e5eaf3; border-radius: 6px; padding: 12px; }
-.cm-member-picker > label { margin-top: 0; }
-.cm-member-picker > div { max-height: 170px; overflow: auto; }
+.cm-member-picker > .assignment-search { margin-bottom: 8px; }
+.cm-member-options { max-height: 170px; overflow: auto; }
 .cm-member-picker .checkrow { font-size: 11px; margin: 10px 0; font-weight: 400; }
 .cm-member-picker small { font-size: 11px; color: #7388ac; margin-top: 10px; }
 .cm-weekdays { display: flex; gap: 13px; flex-wrap: wrap; }

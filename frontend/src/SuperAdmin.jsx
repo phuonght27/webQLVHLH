@@ -46,7 +46,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
  const [historyKind,setHistoryKind]=useState(null);
  const [showArchived,setShowArchived]=useState(false);
  const [kind,setKind]=useState('overview'),[branches,setBranches]=useState([]),[result,setResult]=useState(null),[detail,setDetail]=useState(null),[modal,setModal]=useState(null);
- const [assignmentQuery,setAssignmentQuery]=useState(''),[assignmentSearchVersion,repeatAssignmentSearch]=useState(0);
+ const [searchQuery,setSearchQuery]=useState(''),[searchVersion,repeatSearch]=useState(0);
  const [branch,setBranch]=useState(''),[q,setQ]=useState(''),[active,setActive]=useState('1'),[page,setPage]=useState(1),[relation,setRelation]=useState(null);
  const [error,setError]=useState(''),[toast,setToast]=useState(''),[version,refresh]=useState(0),[collapsed,collapse]=useState(()=>window.innerWidth<700);
  useEffect(()=>{const media=window.matchMedia("(max-width: 700px)");const resize=event=>collapse(event.matches);media.addEventListener("change",resize);return()=>media.removeEventListener("change",resize);},[]);
@@ -68,7 +68,12 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
      .catch(error => { if (current) setError(error.message); });
    return () => { current = false; };
  }, [filtersOpen, version]);
- function navigate(k,id=null,filter=null){const group=sidebarGroups.find(([_,items])=>items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setAssignmentQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function navigate(k,id=null,filter=null){const group=sidebarGroups.find(([_,items])=>items.some(([key])=>key===k));if(group)setExpandedGroups(v=>({...v,[group[0]]:true}));if(k===kind)refresh(v=>v+1);if(window.innerWidth<700)collapse(true);setKind(k);setShowArchived(!!id || !!filter);setActive('1');setHistoryKind(null);setDetail(null);setResult(null);setQ('');setSearchQuery('');setFiltersOpen(false);setPage(1);setRelation(filter);setError('');if(id)api(`super-admin/${k}/${id}/`).then(setDetail).catch(e=>setError(e.message));}
+ function submitSearch(value) {
+   setQ(value);
+   setPage(1);
+   repeatSearch(v => v + 1);
+ }
  function openFromOverview(key) {
    navigate(key);
    window.scrollTo(0, 0);
@@ -78,7 +83,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
   if(shared || ['overview','system-overview','backup','configuration','summary','retake-check'].includes(kind))return;
   const endpoint=kind==='logs'?`super-admin/logs/?page=${page}&q=${encodeURIComponent(q)}`:`super-admin/${kind}/?page=${page}&branch=${branch}&active=${active}&q=${encodeURIComponent(q)}${relation?`&relation=${relation.relation}&value=${relation.value}`:''}`;
   api(endpoint).then(r=>{if(live)setResult(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};
- },[kind,branch,q,active,page,relation,version,assignmentSearchVersion,shared]);
+ },[kind,branch,q,active,page,relation,version,searchVersion,shared]);
  async function show(row){setError('');try{setDetail(await api(`super-admin/${kind}/${row.id}/`));}catch(e){setError(e.message);}}
  async function edit(row=null){setError('');try{const schema=await api(`super-admin/${kind}/${row?row.id+'/':''}?form=1`);setModal({type:'edit',row,schema:schema.fields});}catch(e){setError(e.message);}}
  function changed(message='Đã lưu thay đổi.'){setModal(null);notify(message);refresh(v=>v+1);if(detail)api(`super-admin/${kind}/${detail.id}/`).then(setDetail).catch(e=>setError(e.message));}
@@ -157,7 +162,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
  </header>
  <div className="content sa-content">
  {(toast||profileToast)&&<div role="status" className="sa-toast">✓ {toast||profileToast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
- {kind==='overview'?renderWelcome():kind==='system-overview'?<SystemOverview version={version} open={openFromOverview}/>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
+ {kind==='overview'?renderWelcome():kind==='system-overview'?<SystemOverview version={version} open={openFromOverview}/>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><AssignmentSearch value={searchQuery} onChange={setSearchQuery} onSearch={submitSearch} label="Tìm người hoặc thao tác" placeholder="Tìm người hoặc thao tác…" /></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
  <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}
   {initialPassword && <><dt>Mật khẩu lần đầu</dt><dd><code>{initialPassword}</code></dd></>}
@@ -169,16 +174,9 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rem
    <section className="card sa-table" aria-label={labels[kind]}>
      <div className="sa-list-toolbar">
        <div className="sa-list-search">
-         {kind === "assignments" ? (
-           <AssignmentSearch value={assignmentQuery} onChange={setAssignmentQuery} onSearch={value => {
-             setQ(value);
-             setPage(1);
-             repeatAssignmentSearch(v => v + 1);
-           }} />
-         ) : (
-           <input type="search" aria-label="Tìm kiếm dữ liệu" placeholder="Tìm theo mã, tên hoặc nội dung…"
-             value={q} onChange={event => {setQ(event.target.value); setPage(1);}} />
-         )}
+         <AssignmentSearch value={searchQuery} onChange={setSearchQuery} onSearch={submitSearch}
+           label={kind === "assignments" ? undefined : "Tìm kiếm dữ liệu"}
+           placeholder={kind === "assignments" ? undefined : "Tìm theo mã, tên hoặc nội dung…"} />
          <FilterButton open={filtersOpen} onToggle={() => setFiltersOpen(value => !value)}
            controls="sa-filter-panel" activeCount={(branch ? 1 : 0) + (active !== "1" ? 1 : 0)} />
        </div>
