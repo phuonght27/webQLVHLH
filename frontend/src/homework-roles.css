@@ -12,3 +12,31 @@
   .submission-detail-dialog { padding: 20px 14px; }
   .assignment-work-viewer iframe { height: 55vh; }
 }
+.app > main:has(> .content > .homework > .assignment-list-view) > header {
+  height: 72px;
+  min-height: 72px;
+  flex: 0 0 72px;
+  padding-top: 16px;
+}
+
+.app > main > .content:has(> .homework > .assignment-list-view) {
+  padding-top: 4px;
+}
+
+.assignment-list-head h2 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.assignment-list-head p {
+  margin: 5px 0 0;
+  line-height: 20px;
+}
+
+.assignment-list-view .assignment-list-tools {
+  margin: 8px 0 12px;
+}
+
+.assignment-list-view button {
+  white-space: nowrap;
+}
