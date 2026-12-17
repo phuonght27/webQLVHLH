@@ -2134,7 +2134,7 @@ button.logo-home {
 }
 .home-highlight-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: clamp(8px, 1.4vw, 20px);
@@ -2147,13 +2147,12 @@ button.logo-home {
   min-height: 0;
   object-fit: contain;
 }
-.home-highlight-cards img:nth-child(1) { object-position: left center; }
-.home-highlight-cards img:nth-child(2) { object-position: 33.333% center; }
-.home-highlight-cards img:nth-child(3) { object-position: 66.667% center; }
-.home-highlight-cards img:nth-child(4) { object-position: right center; }
+.home-highlight-cards img:first-child { object-position: left center; }
+.home-highlight-cards img:last-child { object-position: right center; }
 @media (max-width: 650px) {
-  .home-highlight-cards img:nth-child(odd) { object-position: left center; }
-  .home-highlight-cards img:nth-child(even) { object-position: right center; }
+  .home-highlight-cards img:nth-child(4) { object-position: right center; }
+  .home-highlight-cards img:nth-child(5) { object-position: left center; }
+  .home-highlight-cards img:last-child { grid-column: 4; }
   .home-poster-layout {
     grid-template-rows: auto minmax(0, min(32dvh, 250px));
     align-content: start;
@@ -2162,7 +2161,7 @@ button.logo-home {
   .home-poster-controls { right: 5px; bottom: 5px; gap: 5px; padding: 2px; }
   .home-poster-controls button { width: 26px; height: 24px; font-size: 17px; }
   .home-highlight-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr));
   }
 }
