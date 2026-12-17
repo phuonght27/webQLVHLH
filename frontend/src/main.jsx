@@ -1181,13 +1181,8 @@ function HomeBanner() {
       </section>
       <section className="home-highlight-cards" aria-label="Giới thiệu The Toeic Lab">
         {homeHighlightCards.map(({ image, title, description }) => (
-          <div className="home-highlight-card" key={image}>
-            <span className="home-highlight-icon" aria-hidden="true">
-              <img src={image} alt="" draggable={false} />
-            </span>
-            <h2>{title}</h2>
-            <p>{description}</p>
-          </div>
+          <img className="home-highlight-card" key={image} src={image}
+            alt={`${title}. ${description}`} draggable={false} />
         ))}
       </section>
     </div>
