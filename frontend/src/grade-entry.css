@@ -17,3 +17,14 @@
 .grade-entry-footer button { min-width: 105px; padding: 11px 18px; border-radius: 5px; }
 .grade-entry-footer .primary { background: #3545e8; color: white; }
 @media(max-width:650px) { .grade-entry-selectors { grid-template-columns: 1fr; gap: 12px; } .modal:has(.grade-entry) { padding: 15px; } }
+
+.grade-entry-note-highlight {
+  padding: 12px 14px;
+  border: 1px solid #c8dcff;
+  border-inline-start: 4px solid #365ec5;
+  border-radius: 6px;
+  background: #edf4ff;
+  color: #183b79;
+  font-weight: 600;
+  line-height: 1.5;
+}

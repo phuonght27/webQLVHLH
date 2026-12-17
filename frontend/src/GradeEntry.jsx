@@ -107,7 +107,7 @@ export default function GradeEntry({ notify, done, admin = false }) {
           </tbody>
         </table>
       </div>
-      <p className="grade-entry-note">ⓘ Mã lớp được hệ thống tự động sinh theo quy tắc và không thể chỉnh sửa. Điểm được nhập theo bước 0.5; chỉ lưu những học viên đã nhập điểm.</p>
+      <p className="grade-entry-note grade-entry-note-highlight">ⓘ Mã lớp được hệ thống tự động sinh theo quy tắc và không thể chỉnh sửa. Điểm được nhập theo bước 0.5; chỉ lưu những học viên đã nhập điểm.</p>
       <div className="grade-entry-footer"><button type="button" onClick={done}>Hủy</button><button className="primary" disabled={busy || !classroom || !examType || !availableMembers.length}>{busy ? "Đang lưu…" : "Lưu điểm"}</button></div>
     </form>
   );
