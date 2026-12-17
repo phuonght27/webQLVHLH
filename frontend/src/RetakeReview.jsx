@@ -3,7 +3,7 @@ import { api } from "./api";
 import "./RetakeReview.css";
 import "./RetakeResult.css";
 
-const empty = { studentCode: "", classCode: "", examDate: "", reviewDate: "", actualScore: "", absentSessions: "", note: "" };
+const empty = { studentCode: "", classCode: "", examDate: "", reviewDate: "", actualScore: "", absentSessions: "" };
 export default function RetakeReview() {
   const [form, setForm] = useState(empty);
   const [record, setRecord] = useState(null);
@@ -98,7 +98,6 @@ export default function RetakeReview() {
         ["Số lần thiếu bài tập", record.learning.missing_assignments],
         ["Điểm đầu vào", record.learning.input_score],
         ["Điểm thi thực tế", form.actualScore],
-        ["Ghi chú QLLH", form.note],
         [],
         ...rows, [], ["Tổng kết", passed.length + "/" + checks.length + " điều kiện đạt"],
         ["Lưu ý", "Kết quả sơ bộ; ngưỡng nghỉ học 8 buổi và thiếu bài tập 4 lần cần xác nhận chính thức."],
@@ -148,9 +147,9 @@ export default function RetakeReview() {
       <p className="rr-disclaimer">Kết quả kiểm tra sơ bộ; ngưỡng nghỉ học 8 buổi và thiếu bài tập 4 lần là ngưỡng tham khảo theo ảnh mẫu, chưa phải quyết định phê duyệt chính thức.</p>
     </section>;
   }
-  return <section className="retake-review">
+  return <section className="retake-review retake-form">
     <div className="retake-heading"><h2>Xét duyệt yêu cầu học lại của học viên</h2></div>
-    <div className="retake-panel"><div className="retake-panel-title"><span className="retake-step">01</span><div><h3>Thông tin học viên</h3><p>Nhập mã học viên để tự động điền thông tin liên quan.</p></div></div>
+    <div className="retake-panel"><div className="retake-panel-title"><span className="retake-step">01</span><div><h3>Thông tin học viên</h3></div></div>
       <div className="retake-fields">
         <label>Mã học viên <em>*</em><input autoComplete="off" value={form.studentCode} onChange={e => {setForm(f=>({...f,studentCode:e.target.value,classCode:""}));}} placeholder="Ví dụ: HV001" /></label>
         <label>Mã lớp học <em>*</em>{choices.length > 1 && !form.classCode ? <select value="" onChange={e => update("classCode",e.target.value)}><option value="">Chọn lớp học</option>{choices.map(c=><option key={c.code} value={c.code}>{c.code} · {c.course}</option>)}</select> : <input value={form.classCode || record?.classroom?.code || ""} onChange={e=>update("classCode",e.target.value)} placeholder="Tự động tra cứu / nhập mã lớp" />}</label>
@@ -165,10 +164,7 @@ export default function RetakeReview() {
       <div className="retake-metrics">{metrics.map(([title,value,unit])=><div className="retake-metric" key={title}><span className="retake-metric-label">{title}{(title === "Số buổi nghỉ học" || title === "Điểm thi thực tế") && <em className="retake-required"> *</em>}</span>{title === "Số buổi nghỉ học" ? <input aria-label={title} type="number" min="0" step="1" required value={form.absentSessions} onChange={e=>{update("absentSessions",e.target.value);setValidation("");}} placeholder="Nhập số buổi" /> : title === "Điểm thi thực tế" ? <input aria-label={title} type="number" min="0" max="9" step="0.5" required value={form.actualScore} onChange={e=>{update("actualScore",e.target.value);setValidation("");}} placeholder="Nhập điểm (0.0–9.0)" /> : <strong>{value === null || value === undefined || !Number.isFinite(value) ? "—" : value}<small> {unit}</small></strong>}</div>)}</div>
       {record?.learning?.grades?.length > 0 && <div className="retake-grades"><strong>Điểm kiểm tra đã ghi nhận</strong><div>{record.learning.grades.map((g,i)=><span key={i}>{g.exam_type}: <b>{g.overall}</b> ({g.date})</span>)}</div></div>}
     </div>
-    <div className="retake-panel"><div className="retake-panel-title"><span className="retake-step">03</span><div><h3>Ghi chú và kiểm tra</h3><p>Ghi nhận thông tin bổ sung trước khi xét yêu cầu.</p></div></div>
-      <label className="retake-note">Ghi chú của quản lý lớp học<textarea value={form.note} maxLength={500} onChange={e=>update("note",e.target.value)} placeholder="Nhập ghi chú (nếu có)..." /><span>{form.note.length}/500 ký tự</span></label>
-      {validation && <p className="retake-validation" role="alert">{validation}</p>}
-      <div className="retake-actions"><button type="button" onClick={check}>Kiểm tra điều kiện học lại</button></div>
-    </div>
+    {validation && <p className="retake-validation" role="alert">{validation}</p>}
+    <div className="retake-actions"><button type="button" onClick={check}>Kiểm tra điều kiện học lại</button></div>
   </section>;
 }

@@ -5,3 +5,28 @@
 
 /* Editable academic metrics */
 .retake-metric input{box-sizing:border-box;width:100%;max-width:170px;min-height:42px;border:1px solid #cfdaf0;border-radius:8px;background:#fff;color:#203a78;padding:9px 11px;font-size:15px;font-weight:600}.retake-metric input:focus{outline:2px solid #c5d5ff;border-color:#7899e8}
+
+.retake-form label { margin: 0; }
+.retake-form .retake-heading { margin-bottom: 10px; }
+.retake-form .retake-panel { padding: 12px 16px; margin-bottom: 8px; }
+.retake-form .retake-panel-title { align-items: center; margin-bottom: 8px; }
+.retake-form .retake-step { min-width: 26px; height: 26px; }
+.retake-form .retake-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+.retake-form .retake-fields label { display: block; min-width: 0; }
+.retake-form :is(.retake-fields input, .retake-fields select, .retake-metric input) {
+  min-height: 34px;
+  padding: 5px 8px;
+}
+.retake-form .retake-fields :is(input, select) { display: block; margin-top: 4px; }
+.retake-form .retake-lookup-message { margin-top: 8px; padding: 6px 8px; }
+.retake-form .retake-metrics { gap: 8px; }
+.retake-form .retake-metric { padding: 8px; min-height: 0; gap: 5px; }
+.retake-form .retake-metric strong { font-size: 20px; }
+.retake-form .retake-grades { margin-top: 8px; padding: 6px 8px; }
+.retake-form .retake-grades > div { margin: 4px 0 0; gap: 4px; }
+.retake-form .retake-grades span { padding: 3px 6px; overflow-wrap: anywhere; }
+.retake-form .retake-actions { justify-content: flex-end; margin-top: 8px; padding-top: 0; border: 0; }
+.retake-form .retake-actions button { padding: 8px 12px; white-space: normal; }
+@media (max-width: 750px) {
+  .retake-form .retake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
