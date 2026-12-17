@@ -20,7 +20,7 @@ from django.views.decorators.http import require_http_methods
 from .models import (Account, Branch, Course, Shift, Room, Classroom, Enrollment, Schedule, Session,
     Assignment, Allocation, Submission, Attachment, Comment, Grade, GradeHistory, RetakeRequest,
     RetakeCriterion, RetakeEvaluation, ExamType, Audit, SubmissionUpdate, SystemConfiguration)
-from .views import api, guard, denied, data, audit, review
+from .views import api, guard, denied, data, audit, review, initial_password_reference
 from .services import validate_active_parents, sync_schedule
 from .admin_access import admin_change_reason, is_system_admin
 
@@ -213,6 +213,9 @@ def records(r,kind,pk=None):
                 result['files']=[{'id':f.pk,'name':f.original_name,'size':f.size} for f in files]
             if isinstance(obj,Grade):result['history']=[{'actor':str(h.author),'before':h.before,'after':h.after,'created_at':h.created_at.isoformat()} for h in GradeHistory.objects.filter(grade=obj).select_related('author').order_by('-pk')]
             result['audit']=[{'actor':str(a.actor),'action':a.action,'detail':a.detail,'created_at':a.created_at.isoformat()} for a in Audit.objects.filter(entity=obj._meta.label,object_id=obj.pk).select_related('actor').order_by('-pk')[:30]]
+            if kind == 'accounts':
+                result.update(initial_password_reference(r.user, obj))
+                return JsonResponse(result, headers={'Cache-Control': 'private, no-store'})
             return JsonResponse(result)
         items=[]
         for o in queryset(model).order_by('-pk'):
@@ -316,7 +319,10 @@ def records(r,kind,pk=None):
             if kind=='grades':GradeHistory.objects.create(grade=obj,author=r.user,before=before,after=snapshot(obj))
         else:raise ValidationError('Thao tác không hợp lệ.')
         audit(r.user,'sa_create' if creating_account else 'sa_'+action,obj,{'reason':reason,'before':before,'after':snapshot(obj)})
-    return JsonResponse({'ok':True,'id':obj.pk},status=200 if pk else 201)
+    response = {'ok': True, 'id': obj.pk}
+    if creating_account:
+        response.update(initial_password_reference(r.user, obj))
+    return JsonResponse(response, status=200 if pk else 201)
 
 def protect_account(obj,cleaned,before=None):
     before=before or snapshot(obj)

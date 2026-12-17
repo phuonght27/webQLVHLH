@@ -42,7 +42,7 @@ function Modal({title,close,children}) {return <div className="overlay"><section
 
 const sharedKinds = ["courses", "shifts", "classes", "schedules", "assignments", "submissions", "accounts", "grades"];
 
-export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,renderWelcome,renderRecords,configuration,reloadSite}) {
+export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,rememberInitialPassword,findInitialPassword,renderWelcome,renderRecords,configuration,reloadSite}) {
  const [expandedGroups,setExpandedGroups]=useState({});
  const [filtersOpen,setFiltersOpen]=useState(false);
  const [historyKind,setHistoryKind]=useState(null);
@@ -53,6 +53,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
  const [error,setError]=useState(''),[toast,setToast]=useState(''),[version,refresh]=useState(0),[collapsed,collapse]=useState(()=>window.innerWidth<700);
  useEffect(()=>{const media=window.matchMedia("(max-width: 700px)");const resize=event=>collapse(event.matches);media.addEventListener("change",resize);return()=>media.removeEventListener("change",resize);},[]);
  const shared = sharedKinds.includes(kind) && !showArchived && !detail && !relation;
+ const initialPassword = kind === 'accounts' && findInitialPassword(detail);
  async function run(action) {
    setError("");
    try { return await action(); } catch (error) { setError(error.message); return null; }
@@ -161,7 +162,9 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
  {(toast||profileToast)&&<div role="status" className="sa-toast">✓ {toast||profileToast}</div>}{error&&<div className="alert" role="alert">{error}<button onClick={()=>refresh(v=>v+1)}>Thử lại</button></div>}
  {kind==='overview'?renderWelcome():kind==='system-overview'?<SystemOverview version={version} open={openFromOverview}/>:kind==='configuration'?<Configuration saved={() => {changed(); run(reloadSite);}}/>:kind==='backup'?<Backup/>:kind==='summary'?<><div className="sa-tools">{listTools}</div><LearningData /></>:kind==='retake-check'?<RetakeReview />:kind==='logs'?<><div className="sa-tools"><label>Tìm người / thao tác<input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label></div><section className="card tablewrap"><table><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Dữ liệu</th><th>Chi tiết</th></tr></thead><tbody>{result?.rows.map(r=><tr key={r.id}><td>{date(r.created_at)}</td><td>{r.actor}</td><td>{r.action}</td><td>{r.entity} #{r.object_id}</td><td><details><summary>Xem lịch sử</summary><pre>{JSON.stringify(r.detail,null,2)}</pre></details></td></tr>)}</tbody></table></section><Pagination page={page} total={result?.total||0} size={20} change={setPage}/></>:sharedContent || (detail?<>
  <button onClick={()=>setDetail(null)}>← Quay lại danh sách</button><section className="card sa-detail"><div className="cardhead"><h2>{detail.label}</h2>{tools(detail)}</div>{detail.status&&<p>Trạng thái: <b>{detail.status}</b></p>}
- <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}</dl>
+ <dl>{Object.entries(detail.values).filter(([key])=>!['is_superuser','is_staff','user_permissions','groups'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{result?.columns?.find(f=>f.name===key)?.label||fieldLabels[key]||detail.field_labels?.[key]||key}</dt><dd>{detail.labels[key]||display(value)}</dd></React.Fragment>)}
+  {initialPassword && <><dt>Mật khẩu lần đầu</dt><dd><code>{initialPassword}</code></dd></>}
+ </dl>
  {detail.links?.length>0&&<><h3>Dữ liệu liên quan</h3><div className="sa-links">{detail.links.map((link,i)=><button key={i} onClick={()=>navigate(link.kind,link.id,link.relation?link:null)}>{link.label} →</button>)}</div></>}
  {detail.files&&<FileViewer files={detail.files}/>} {kind==='assignments'&&<UploadAssignment id={detail.id} saved={()=>changed('Đã cập nhật tệp đề bài.')}/>}
  {detail.history?.length>0&&<History rows={detail.history} title="Lịch sử điểm"/>}<History rows={detail.audit||[]} title="Lịch sử quản trị"/>
@@ -222,7 +225,7 @@ export default function SuperAdmin({user,onLogout,onOpenProfile,profileToast,ren
  {modal && ['grade-entry','grade-single-add'].includes(modal.type) && <Modal title="Quản lý điểm" close={() => setModal(null)}>
    {modal.type === 'grade-entry' ? <GradeEntry admin notify={notify} done={() => changed()} /> : <GradeSingleAdd admin notify={notify} done={() => changed()} />}
  </Modal>}
- {modal&&!['grade-entry','grade-single-add'].includes(modal.type)&&(modal.type==='allocate'?<AllocateAssignment id={modal.row.id} close={()=>setModal(null)} saved={changed}/>:modal.type==='edit'?<Editor kind={kind} modal={modal} close={()=>setModal(null)} saved={changed}/>:<ActionForm kind={modal.kind || kind} modal={modal} close={()=>setModal(null)} saved={changed}/>)}
+ {modal&&!['grade-entry','grade-single-add'].includes(modal.type)&&(modal.type==='allocate'?<AllocateAssignment id={modal.row.id} close={()=>setModal(null)} saved={changed}/>:modal.type==='edit'?<Editor kind={kind} modal={modal} close={()=>setModal(null)} saved={changed} rememberInitialPassword={rememberInitialPassword}/>:<ActionForm kind={modal.kind || kind} modal={modal} close={()=>setModal(null)} saved={changed}/>)}
  </div>;
 }
 const auditLabels = {
@@ -315,10 +318,19 @@ function SystemOverview({ version, open }) {
   </div>;
 }
 function History({rows,title}){return <section className="sa-history"><h3>{title}</h3>{!rows.length?<p className="muted">Chưa có lịch sử.</p>:rows.map((r,i)=><details key={i}><summary>{date(r.created_at)} · {r.actor} · {r.action||'Cập nhật điểm'}</summary><pre>{JSON.stringify(r.detail||{before:r.before,after:r.after},null,2)}</pre></details>)}</section>;}
-function Editor({kind,modal,close,saved}) {
+function Editor({kind,modal,close,saved,rememberInitialPassword}) {
  const needsReason = kind !== 'accounts' || !!modal.row;
  const [values,setValues]=useState(Object.fromEntries(modal.schema.map(f=>[f.name,f.value]))),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- async function submit(e){e.preventDefault();setBusy(true);setError('');try{const payload={...values,reason};modal.schema.filter(f=>f.type==='datetime-local'&&payload[f.name]).forEach(f=>{payload[f.name]=new Date(payload[f.name]+'+07:00').toISOString();});await api(`super-admin/${kind}/${modal.row?modal.row.id+'/':''}`,payload,modal.row?'PATCH':'POST');saved();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function submit(e){
+  e.preventDefault();setBusy(true);setError('');
+  try{
+   const payload={...values,reason};
+   modal.schema.filter(f=>f.type==='datetime-local'&&payload[f.name]).forEach(f=>{payload[f.name]=new Date(payload[f.name]+'+07:00').toISOString();});
+   const result=await api(`super-admin/${kind}/${modal.row?modal.row.id+'/':''}`,payload,modal.row?'PATCH':'POST');
+   if(kind==='accounts' && !modal.row) rememberInitialPassword(result, payload.password);
+   saved();
+  }catch(e){setError(e.message);}finally{setBusy(false);}
+ }
  return <Modal title={`${modal.row?'Chỉnh sửa':'Thêm mới'} ${labels[kind]}`} close={()=>!busy&&close()}><form onSubmit={submit}>{error&&<p className="alert" role="alert">{error}</p>}<div className="formgrid">{modal.schema.map(f=><label key={f.name}>{f.label}{f.required&&' *'}{f.type==='select'?<select aria-label={f.label} multiple={f.multiple} required={f.required} value={values[f.name]} onChange={e=>setValues(v=>({...v,[f.name]:f.multiple?[...e.target.selectedOptions].map(o=>o.value):e.target.value}))}>{!f.multiple&&<option value="">Chọn…</option>}{f.choices.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select>:f.type==='textarea'?<textarea aria-label={f.label} required={f.required} maxLength={f.max_length||undefined} value={values[f.name]} onChange={e=>setValues(v=>({...v,[f.name]:e.target.value}))}/>:<input aria-label={f.label} type={f.type} step={f.type==='number'?'any':undefined} required={f.required} maxLength={f.max_length||undefined} checked={f.type==='checkbox'?!!values[f.name]:undefined} value={f.type==='checkbox'?undefined:values[f.name]} onChange={e=>setValues(v=>({...v,[f.name]:f.type==='checkbox'?e.target.checked:e.target.value}))}/>}</label>)}</div>{needsReason&&<label>Lý do thay đổi *<textarea required maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>}<p className="muted">Thay đổi được lưu vào dữ liệu dùng chung và có lịch sử.</p><div className="formfooter"><button type="button" disabled={busy} onClick={close}>Hủy</button><button className="primary" disabled={busy}>{busy?'Đang lưu…':'Lưu thay đổi'}</button></div></form></Modal>;
 }
 function ActionForm({kind,modal,close,saved}) {

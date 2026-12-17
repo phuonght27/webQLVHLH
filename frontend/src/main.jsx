@@ -329,6 +329,18 @@ function App() {
     [toast, T] = useState(""),
     [modal, M] = useState(null),
     [refresh, R] = useState(0);
+  const initialPasswords = useRef(new Map());
+  useEffect(() => { initialPasswords.current.clear(); }, [user?.id]);
+
+  function rememberInitialPassword(result, password = result.temporary_password) {
+    if (result.initial_password_ref && password) {
+      initialPasswords.current.set(result.initial_password_ref, password);
+    }
+  }
+
+  function findInitialPassword(detail) {
+    return initialPasswords.current.get(detail?.initial_password_ref);
+  }
     
 const [expandedMenus, setExpandedMenus] = useState({});
 const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -441,8 +453,10 @@ function toggleMenu(title) {
       <SuperAdmin user={user} onLogout={signout} configuration={site} reloadSite={reloadSite}
         onOpenProfile={() => { E(""); M({ type: "profile" }); }}
         profileToast={toast}
+        rememberInitialPassword={rememberInitialPassword}
+        findInitialPassword={findInitialPassword}
         renderWelcome={() => <HomeBanner />}
-        renderRecords={props => <Records key={props.kind} {...props} />} />
+        renderRecords={props => <Records key={props.kind} {...props} findInitialPassword={findInitialPassword} />} />
       {accountModalContent && (
         <div className="overlay" onMouseDown={e => e.target === e.currentTarget && M(null)}>
           <div key={modal.type} className="modal" role="dialog" aria-modal="true" onKeyDown={e => { if (e.key === "Escape") M(null); }}
@@ -629,6 +643,7 @@ function toggleMenu(title) {
               refresh={refresh}
               reload={() => R((x) => x + 1)}
               open={M}
+              findInitialPassword={findInitialPassword}
             />
           )}
         </div>
@@ -662,6 +677,7 @@ function toggleMenu(title) {
                 user={user}
                 run={run}
                 notify={notify}
+                rememberInitialPassword={rememberInitialPassword}
                 done={() => {
                   M(null);
                   R((x) => x + 1);
@@ -1275,7 +1291,7 @@ function GradeDetail({ data, onBack }) {
   );
 }
 
-function Records({ kind, user, run, notify, refresh, reload, open, listTools }) {
+function Records({ kind, user, run, notify, refresh, reload, open, listTools, findInitialPassword }) {
   const admin = user.role === "SA";
   const [result, D] = useState(null),
     [q, Q] = useState(""),
@@ -1385,6 +1401,7 @@ if (kind === "grades" && detail?.gradePage) {
 }
 
   const accountMode = kind === "accounts";
+  const initialPassword = accountMode && findInitialPassword(detail);
   const gradeMode = kind === "grades";
   const filterPanelId = accountMode ? "account-filter-panel" : gradeMode ? "grade-filter-panel" : "records-filter-panel";
   const filterButton = <FilterButton open={filterOpen} onToggle={() => setFilterOpen(v => !v)} controls={filterPanelId} activeCount={Object.values(filters).filter(Boolean).length + (status ? 1 : 0)} />;
@@ -1709,6 +1726,7 @@ if (kind === "grades" && detail?.gradePage) {
                   <dd>{v}</dd>
                 </React.Fragment>
               ))}
+              {initialPassword && <><dt>Mật khẩu lần đầu</dt><dd><code>{initialPassword}</code></dd></>}
             </dl>
             {detail.members && (
               <>
@@ -1769,7 +1787,7 @@ if (kind === "grades" && detail?.gradePage) {
     </>
   );
 }
-function Editor({ spec, user, run, notify, done }) {
+function Editor({ spec, user, run, notify, done, rememberInitialPassword }) {
   const [fields, F] = useState(null),
     [busy, B] = useState(false),
     [error, E] = useState(""),
@@ -1793,6 +1811,7 @@ function Editor({ spec, user, run, notify, done }) {
       form.set("action", pending ? "create" : "validate");
       const result = await api("bulk/accounts/", form);
       if (pending) {
+        result.created.forEach(entry => rememberInitialPassword(entry));
         SEC(result.created);
         setPending(null);
       } else {
@@ -1859,6 +1878,7 @@ function Editor({ spec, user, run, notify, done }) {
           spec.id ? "PATCH" : "POST",
         );
         if (d.temporary_password) {
+          rememberInitialPassword(d);
           SEC([
             { code: "ID " + d.id, temporary_password: d.temporary_password },
           ]);
@@ -1899,7 +1919,7 @@ function Editor({ spec, user, run, notify, done }) {
       <>
         <h2>Tài khoản đã được tạo</h2>
         <p>
-          Lưu mật khẩu tạm ngay. Thông tin này chỉ hiển thị trong lần tạo này.
+          Lưu mật khẩu tạm trước khi tải lại trang hoặc đăng xuất.
         </p>
         {secret.map((s, i) => (
           <p key={i}>

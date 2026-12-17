@@ -16,6 +16,7 @@ from django.forms.models import model_to_dict
 from django.http import JsonResponse, FileResponse, Http404
 from django.middleware.csrf import get_token
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_http_methods
 from .account_import import account_import_roles, read_account_workbook
 from .admin_access import admin_change_reason, is_system_admin
@@ -117,6 +118,20 @@ def user_data(u):
         "must_change_password": u.must_change_password and not is_system_admin(u),
         "branch_id": u.branch_id,
     }
+
+
+def initial_password_reference(viewer, account):
+    if account.created_by_id != viewer.pk or not account.is_active or not account.must_change_password:
+        return {}
+    if not is_system_admin(viewer) and account.role not in {
+        option["value"] for option in account_import_roles(viewer)
+    }:
+        return {}
+    # Match the password issued at creation without exposing the password hash.
+    reference = salted_hmac(
+        "academy.initial-password", f"{viewer.pk}:{account.pk}:{account.password}", algorithm="sha256"
+    ).hexdigest()
+    return {"initial_password_ref": reference}
 
 
 def audit(u, action, obj, detail=None):
@@ -537,6 +552,9 @@ def records(r, kind, pk=None):
             return JsonResponse({"fields": fields})
         if obj:
             result = row(kind, obj)
+            if kind == "accounts":
+                result.update(initial_password_reference(r.user, obj))
+                return JsonResponse(result, headers={"Cache-Control": "private, no-store"})
             if kind in ["assignments", "submissions"]:
                 filt = (
                     {"assignment": obj}
@@ -900,9 +918,11 @@ def records(r, kind, pk=None):
         elif before and kind in ["accounts", "grades", "assignments", "allocations", "comments"]:
             audit_detail = {"before": before, "after": row(kind, target)}
         audit(r.user, "update" if obj else "create", target, audit_detail)
-        return JsonResponse(
-            {"ok": True, "id": target.pk, "temporary_password": temporary}
-        )
+        response = {"ok": True, "id": target.pk, "temporary_password": temporary}
+        if temporary:
+            response.update(initial_password_reference(r.user, target))
+            return JsonResponse(response, headers={"Cache-Control": "private, no-store"})
+        return JsonResponse(response)
 
 
 @api
@@ -1052,8 +1072,12 @@ def bulk_accounts(r):
         account.set_password(password)
         account.save()
         audit(r.user, "bulk_create", account)
-        created.append({"code": account.username, "temporary_password": password})
-    return JsonResponse({"ok": True, "created": created})
+        created.append({
+            "code": account.username,
+            "temporary_password": password,
+            **initial_password_reference(r.user, account),
+        })
+    return JsonResponse({"ok": True, "created": created}, headers={"Cache-Control": "private, no-store"})
 
 
 @api

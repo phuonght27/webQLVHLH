@@ -290,6 +290,40 @@ class WorkflowTests(TestCase):
             .replace("must_change_password", ""),
         )
 
+    def test_first_password_reference_is_scoped_and_invalidated(self):
+        self.login(self.manager)
+        response = self.post("/api/accounts/", {
+            "email": "first.password.test@gmail.com",
+            "full_name": "Trần Minh Anh",
+            "gender": "Nữ",
+            "phone": "0901234567",
+            "address": "Hà Nội",
+            "role": "HV",
+        })
+        self.assertEqual(response.status_code, 200)
+        created = response.json()
+        path = f"/api/accounts/{created['id']}/"
+        detail = self.client.get(path)
+        self.assertEqual(detail.json()["initial_password_ref"], created["initial_password_ref"])
+        self.assertNotIn("temporary_password", detail.json())
+        self.assertNotIn(created["temporary_password"], detail.content.decode())
+        self.assertIn("no-store", detail["Cache-Control"])
+        self.assertNotIn("initial_password_ref", self.client.get("/api/accounts/").content.decode())
+
+        self.login(self.admin)
+        self.assertNotIn("initial_password_ref", self.client.get(path).json())
+        self.login(self.teacher)
+        self.assertEqual(self.client.get(path).status_code, 404)
+
+        self.login(self.manager)
+        account = Account.objects.get(pk=created["id"])
+        account.set_password("NewSecurePassword!72")
+        account.save(update_fields=["password"])
+        self.assertNotEqual(self.client.get(path).json()["initial_password_ref"], created["initial_password_ref"])
+        account.must_change_password = False
+        account.save(update_fields=["must_change_password"])
+        self.assertNotIn("initial_password_ref", self.client.get(path).json())
+
     def test_submission_and_cancel(self):
         self.login(self.student)
         r = self.post(
