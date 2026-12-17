@@ -49,17 +49,8 @@
 .retake-form .retake-actions { margin-top: 4px; }
 .retake-form .retake-validation { margin: 4px 0; }
 
+.retake-form .retake-panel + .retake-panel { margin-top: 6px; }
+
 @media (min-width: 1000px) {
-  .retake-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 8px 12px;
-  }
-  .retake-form :is(.retake-heading, .retake-actions, .retake-validation) { grid-column: 1 / -1; }
-  .retake-form .retake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .retake-form .retake-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 999px) {
-  .retake-form .retake-panel + .retake-panel { margin-top: 6px; }
+  .retake-form .retake-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
