@@ -1163,7 +1163,8 @@ function HomeBanner() {
           <div className="home-poster-track"
             style={{ transform: `translateX(calc(${-slide * 100}% + ${dragOffset ?? 0}px))` }}>
             {homePosters.map(({ image, alt }, index) => (
-              <article className="home-poster-slide" key={image} aria-hidden={index !== slide}>
+              <article className="home-poster-slide" key={image} aria-hidden={index !== slide}
+                style={{ "--home-poster-image": `url("${image}")` }}>
                 <img src={image} alt={alt} draggable={false} />
               </article>
             ))}
