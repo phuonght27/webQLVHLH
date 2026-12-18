@@ -57,6 +57,10 @@ def allocation_data(a):
             "student_count": Enrollment.objects.filter(classroom=a.classroom, deleted_at=None, left_at=None).count()}
 
 
+def allocation_submission_status(allocation, submission=None):
+    return (submission or Submission(allocation=allocation)).status
+
+
 def visible_allocations(user):
     qs = scoped(Allocation, user).filter(deleted_at=None, assignment__deleted_at=None)
     if user.role == "GV":
@@ -163,8 +167,7 @@ def index(r):
                 sub = Submission.objects.filter(allocation=a, enrollment__student=r.user,
                                                 deleted_at=None).first()
                 item = allocation_data(a)
-                item.update(status=sub.status if sub else (
-                    "Quá hạn" if timezone.now() > a.deadline else "Chưa nộp"),
+                item.update(status=allocation_submission_status(a, sub),
                     comments=comments_for(sub) if sub else [],
                     can_submit=bool(not (sub and sub.submitted_at) and a.classroom.end_date >= timezone.localdate()
                         and not a.session.cancelled and not a.classroom.archived_at
@@ -264,7 +267,7 @@ def detail(r, pk):
             elif not e.left_at:
                 roster.append({"id": None, "student": e.student.full_name,
                     "student_code": e.student.username, "enrollment": e.pk,
-                    "status": "Quá hạn" if timezone.now() > a.deadline else "Chưa nộp",
+                    "status": allocation_submission_status(a),
                     "submitted_at": None, "files": [], "comments": []})
         result["students"] = roster
         from .submission_updates import may_update
